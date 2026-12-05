@@ -1,0 +1,31 @@
+RootCraft — Dual Licensing Model
+================================
+
+Copyright (c) 2026 Heh Tec UG (haftungsbeschränkt). All rights reserved.
+
+RootCraft is available under a dual-licensing model:
+
+1. Open-Source License (GNU AGPLv3)
+------------------------------------
+RootCraft is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option)
+any later version (SPDX-License-Identifier: AGPL-3.0-or-later).
+
+Under the AGPLv3, if you modify RootCraft or run a modified version over a
+network (including internal or hosted build services), you must make the
+complete corresponding source code of your modifications available under the
+same AGPLv3 license.
+
+2. Commercial License
+---------------------
+If you wish to integrate RootCraft into proprietary workflows, distribute
+modified versions without disclosing source code, or require commercial
+support and indemnification, you must obtain a Commercial License from
+Heh Tec UG (haftungsbeschränkt).
+
+For commercial licensing inquiries, contact: hehtec.de@gmail.com
+
+---------------------------------------------------------------------------
+GNU AFFERO GENERAL PUBLIC LICENSE (Version 3, 19 November 2007)
+Full license text: https://www.gnu.org/licenses/agpl-3.0.txt

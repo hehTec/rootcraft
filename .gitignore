@@ -1,0 +1,23 @@
+# Private & local presets
+presets/*.local.json
+presets/custom_*.json
+
+# Build outputs & temporary files
+output/
+build/
+*.log
+*.tmp
+*.fragment
+
+# Keys & Certificates
+*.key
+*.pem
+*.crt
+*.csr
+
+# Python & IDE caches
+__pycache__/
+*.py[cod]
+.kateproject*
+.cproject
+.project
