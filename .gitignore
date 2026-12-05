@@ -1,23 +1,51 @@
-# Private & local presets
-presets/*.local.json
-presets/custom_*.json
+# ==============================================================================
+# RootCraft — .gitignore
+# Copyright (c) 2026 Heh Tec UG (haftungsbeschränkt)
+# ==============================================================================
 
-# Build outputs & temporary files
-output/
+# --- Private Presets & Local Runtime State ---
+presets/*
+!presets/public/
+!presets/public/**
+presets/customActive.json
+
+# --- Build Artifacts, Toolchains & Downloads ---
 build/
+output/
+dl/
+images/
+*.img
+*.qcow2
+*.iso
+*.cpio
+*.cpio.gz
+*.tar
+*.tar.gz
+*.tar.xz
+*.tar.bz2
+
+# --- Logs & Temporary Files ---
+logs/
 *.log
+tmp/
 *.tmp
-*.fragment
+*.bak
+*.swp
+*~
 
-# Keys & Certificates
-*.key
-*.pem
-*.crt
-*.csr
-
-# Python & IDE caches
+# --- Python Cache & Virtual Environments ---
 __pycache__/
 *.py[cod]
-.kateproject*
-.cproject
+*$py.class
+.venv/
+venv/
+env/
+
+# --- IDE & OS Metadata ---
+.vscode/
+.idea/
 .project
+.cproject
+.settings/
+.DS_Store
+Thumbs.db

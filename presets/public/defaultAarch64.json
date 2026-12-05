@@ -1,0 +1,86 @@
+{
+  "meta": {
+    "presetName": "Default ARM64 (QEMU virt)",
+    "presetId": "defaultAarch64",
+    "schemaVersion": "1.0.0",
+    "author": "Heh Tec UG (haftungsbeschränkt)",
+    "isPublic": true,
+    "uiLanguage": ""
+  },
+  "target": {
+    "arch": "aarch64",
+    "defconfig": "qemu_aarch64_virt_defconfig",
+    "dtb": "",
+    "qemuMachine": "virt",
+    "hostname": "rootcraft-arm64",
+    "imageName": "rootcraft-aarch64.img",
+    "buildJobs": 1
+  },
+  "kernel": {
+    "sourceType": "tarball",
+    "sourceUrl": "https://kernel.org",
+    "branchOrTag": "6.6.63",
+    "localPath": "",
+    "bootargsExtra": "console=ttyAMA0 root=/dev/vda rw",
+    "components": {
+      "preemptRt": false,
+      "cpusets": true,
+      "noHzFull": false,
+      "i2c": true,
+      "spi": true,
+      "gpioChardev": true,
+      "pwm": true,
+      "canSocketcan": false,
+      "oneWire": false,
+      "nftables": true,
+      "wireguard": false,
+      "vlan8021q": true,
+      "usbRndisGadget": false,
+      "wifiMac80211": true,
+      "squashfsZstd": true,
+      "overlayfs": true,
+      "ext4": true,
+      "f2fs": false,
+      "nfsClient": false
+    }
+  },
+  "security": {
+    "generateLocalCa": true,
+    "caCn": "RootCraft Local Root CA",
+    "certSanDns": "rootcraft-arm64.local,localhost",
+    "certSanIp": "127.0.0.1,192.168.4.1",
+    "certDays": 825
+  },
+  "network": {
+    "wifiApSsid": "RootCraft-AP",
+    "wifiApPsk": "ChangeMe1234!",
+    "wifiCountry": "DE",
+    "enableDropbear": true,
+    "sshPort": 22,
+    "authorizedKeysPath": "~/.ssh/id_ed25519.pub",
+    "motdLogoPng": ""
+  },
+  "services": {
+    "lighttpdTls": true,
+    "avahiMdns": true,
+    "monitWatchdog": true,
+    "firewallNftables": true,
+    "gdbserverDev": true
+  },
+  "ide": {
+    "workspaceDir": "build/eclipse-aarch64",
+    "projectName": "rootcraft-aarch64-app",
+    "cppStandard": "c++20",
+    "generator": "Eclipse CDT4 - Ninja",
+    "toolchainPrefix": "aarch64-linux-gnu-"
+  },
+  "qemu": {
+    "binary": "qemu-system-aarch64",
+    "cpu": "cortex-a53",
+    "smpCores": 2,
+    "memoryMb": 1024,
+    "sshForwardPort": 2222,
+    "httpsForwardPort": 8443,
+    "extraArgs": "-nographic"
+  }
+}
