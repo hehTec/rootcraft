@@ -12,20 +12,25 @@
 
 **General-Purpose Embedded Linux Image, Kernel, IDE & QEMU Studio**
 
-**RootCraft** is a lightweight, zero-dependency configuration and build studio for Embedded Linux systems—covering Buildroot, custom Linux kernels, Eclipse CDT4 projects, and QEMU emulation. Designed for low-RAM Debian developer workstations and headless SSH environments alike, it combines a symmetric Model-View-Controller (MVC) architecture across Python and POSIX/Bash Shell with clean separation between public and private board presets.
+**RootCraft** is a lightweight, zero-dependency configuration and build studio for Embedded Linux systems—covering Buildroot, custom Linux kernels, local ECDSA Root CA / TLS provisioning, fallback Wi-Fi AP & Dropbear SSH hardening, Monit/nftables runtime services, Eclipse CDT4 cross-projects, and QEMU emulation. Designed for low-RAM Debian developer workstations and headless SSH environments alike, it combines a symmetric Model-View-Controller (MVC) architecture across Python and POSIX/Bash Shell with clean separation between public and private board presets.
 
 ---
 
 ## Key Features
 
-* **Multi-Board Targets:** First-class support for `aarch64`, `armv7`, `x86_64`, and `riscv64` architectures.
-* **Buildroot & Custom Kernel Workflows:** Streamlined fetching, `defconfig` / fragment management, `menuconfig` integration, and cross-compilation.
-* **Eclipse CDT4 Project Generation:** Automated workspace and indexer metadata generation for embedded C/C++ and kernel development.
+* **Multi-Board Targets:** First-class support for `aarch64`, `armv7`, `x86_64`, and `riscv64` architectures with one-click architecture defaults.
+* **7-Tab Symmetric Studio:**
+  1. **Target & Image (`target`):** Architecture, Buildroot `defconfig`, `.dtb`, QEMU machine profile, hostname, build directory, output image name, and parallel `-j` jobs.
+  2. **Kernel & Modules (`kernel`):** Git/tarball/local kernel source settings, extra bootargs, and 19 toggleable `CONFIG_*` subsystem/driver flags (PREEMPT_RT, cpusets, NO_HZ_FULL, I2C, SPI, GPIO chardev, PWM, SocketCAN, 1-Wire, nftables, WireGuard, 802.1Q VLAN, USB RNDIS, mac80211 Wi-Fi, SquashFS zstd, OverlayFS, ext4, F2FS, NFS).
+  3. **TLS & Root CA (`security`):** Automated local ECDSA P-256 Root CA and device SAN (`DNS` + `IP`) TLS certificate generation.
+  4. **Wi-Fi & SSH (`network`):** Fallback `hostapd` Wi-Fi AP credentials & regulatory domain, Dropbear SSH port & `authorized_keys` deployment, and PNG-to-ASCII `/etc/motd` branding.
+  5. **Services & Watchdog (`services`):** Lighttpd TLS 1.3 (`:443`), Avahi mDNS (`.local`), Monit process watchdog, `nftables` packet filter, and `gdbserver` remote debugging.
+  6. **Eclipse CDT4 IDE (`ide`):** Automated `CMakeLists.txt`, cross-compiler `toolchain.cmake`, and Eclipse CDT4 + Ninja project generation (`C++17`/`C++20`/`C++23`).
+  7. **Build & QEMU (`build`):** QEMU CPU, SMP cores, RAM, host SSH/HTTPS port forwarding, and 8-stage pipeline execution.
 * **Symmetric Dual Frontend:**
-  * **GUI:** Lightweight desktop interface built with Tkinter (`rootcraft.py`) with ANSI-colored log console and interactive package installer modal.
+  * **GUI:** Lightweight desktop interface built with Tkinter (`rootcraft.py`) with `< Back` / `Next >` wizard navigation, ANSI-colored log console, and interactive package installer modal.
   * **TUI / CLI:** Standalone terminal interface powered by `dialog` / `whiptail` with colored plain-text CLI fallback (`rootcraft.sh` / `rootcraft.sh --cli`).
 * **Internationalization (`i18n`):** Live English (`en`) and German (`de`) UI switching across both Python GUI and Shell TUI/CLI.
-* **Integrated QEMU Studio:** One-click target emulation with configurable CPU, memory, networking, and SSH port forwarding.
 * **Strict Conventions:** Enforced `camelCase` naming across all files, functions, and JSON schemas, plus clean public/private preset isolation.
 
 ---
@@ -52,7 +57,13 @@ rootcraft/
 │   │   └── i18nModel.py
 │   ├── view/
 │   │   ├── mainWindow.py
-│   │   └── targetTabView.py
+│   │   ├── targetTabView.py
+│   │   ├── kernelTabView.py
+│   │   ├── securityTabView.py
+│   │   ├── networkTabView.py
+│   │   ├── servicesTabView.py
+│   │   ├── ideTabView.py
+│   │   └── buildTabView.py
 │   └── controller/
 │       └── mainController.py
 ├── sh/                          # Shell MVC TUI & Backend Workers
@@ -61,14 +72,26 @@ rootcraft/
 │   │   └── jsonIo.sh
 │   ├── view/
 │   │   ├── mainWindow.sh
-│   │   └── targetTabView.sh
+│   │   ├── targetTabView.sh
+│   │   ├── kernelTabView.sh
+│   │   ├── securityTabView.sh
+│   │   ├── networkTabView.sh
+│   │   ├── servicesTabView.sh
+│   │   ├── ideTabView.sh
+│   │   └── buildTabView.sh
 │   ├── controller/
 │   │   └── mainController.sh
 │   ├── utility/
 │   │   └── ansiColor.sh         # Shared ANSI & dialog/whiptail color palette
-│   └── tasks/
+│   └── tasks/                   # Step 5 Backend Pipeline Workers
+│       ├── taskCommon.sh
 │       ├── 01ApplyImage.sh
-│       └── ...
+│       ├── 01bMenuconfig.sh
+│       ├── 02GenSsl.sh
+│       ├── 03ApplyWifiSsh.sh
+│       ├── 04ApplyServices.sh
+│       ├── 05GenIde.sh
+│       ├── 06BuildImage.sh
 │       └── 07RunQemu.sh
 ├── scripts/
 │   ├── checkEnv.sh              # Host VM validator & interactive ASCII installer
@@ -104,6 +127,11 @@ chmod +x scripts/checkEnv.sh
   ./rootcraft.sh --cli    # Force colored plain-text CLI mode
   ```
 
+### 4. Run Automated Regression Verification
+```bash
+./scripts/testStep.sh
+```
+
 ---
 
 ## Incremental Build Roadmap
@@ -112,8 +140,9 @@ chmod +x scripts/checkEnv.sh
 - [x] **Step 1:** Base JSON presets, `i18n` (`en`/`de`) dictionaries, and symmetric MVC Model implementation (`py/model/*`, `sh/model/*`).
 - [x] **Step 2:** Main Window Skeleton (`rootcraft.py`, `rootcraft.sh`, controllers, views, shared `sh/utility/ansiColor.sh`, and interactive dependency checklist modals).
 - [x] **Step 3:** Render Tab 1 (`Target & Image`) fields with `buildDir` folder picker and verify saving to `presets/customActive.json`.
-- [ ] **Step 4:** Render remaining configuration tabs and bottom log console.
-- [ ] **Step 5:** Implement backend worker scripts (`sh/tasks/01ApplyImage.sh` through `07RunQemu.sh`).
+- [x] **Step 4:** Render all remaining 6 configuration tabs symmetrically across Python GUI and Shell TUI/CLI with live `i18n` bindings.
+- [x] **Step 5:** Implement backend worker scripts (`sh/tasks/01ApplyImage.sh` through `07RunQemu.sh`) with end-to-end artifact verification.
+- [ ] **Step 6:** Automated Buildroot / Linux kernel source fetching (`git` / `tarball` / `local`) and live QEMU headless smoke-boot test.
 
 ---
 
