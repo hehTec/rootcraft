@@ -51,7 +51,8 @@ rootcraft/
 │   │   ├── configModel.py
 │   │   └── i18nModel.py
 │   ├── view/
-│   │   └── mainWindow.py
+│   │   ├── mainWindow.py
+│   │   └── targetTabView.py
 │   └── controller/
 │       └── mainController.py
 ├── sh/                          # Shell MVC TUI & Backend Workers
@@ -59,7 +60,8 @@ rootcraft/
 │   │   ├── i18nIo.sh
 │   │   └── jsonIo.sh
 │   ├── view/
-│   │   └── mainWindow.sh
+│   │   ├── mainWindow.sh
+│   │   └── targetTabView.sh
 │   ├── controller/
 │   │   └── mainController.sh
 │   ├── utility/
@@ -74,7 +76,6 @@ rootcraft/
 ├── rootcraft.py                 # Python GUI entry point
 └── rootcraft.sh                 # Standalone Shell TUI / CLI entry point
 ```
-
 ---
 
 ## Quickstart
@@ -110,7 +111,7 @@ chmod +x scripts/checkEnv.sh
 - [x] **Step 0:** Repo metadata (`.gitignore`, `LICENSE`, `CONTRIBUTING.md`, `README.md`) + interactive `scripts/checkEnv.sh`.
 - [x] **Step 1:** Base JSON presets, `i18n` (`en`/`de`) dictionaries, and symmetric MVC Model implementation (`py/model/*`, `sh/model/*`).
 - [x] **Step 2:** Main Window Skeleton (`rootcraft.py`, `rootcraft.sh`, controllers, views, shared `sh/utility/ansiColor.sh`, and interactive dependency checklist modals).
-- [ ] **Step 3:** Render Tab 1 (`Target & Image`) fields and verify saving to `presets/customActive.json`.
+- [x] **Step 3:** Render Tab 1 (`Target & Image`) fields with `buildDir` folder picker and verify saving to `presets/customActive.json`.
 - [ ] **Step 4:** Render remaining configuration tabs and bottom log console.
 - [ ] **Step 5:** Implement backend worker scripts (`sh/tasks/01ApplyImage.sh` through `07RunQemu.sh`).
 

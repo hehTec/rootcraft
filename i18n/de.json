@@ -33,6 +33,7 @@
   "field.dtb": "Device-Tree-Blob (.dtb)",
   "field.qemu_machine": "QEMU-Maschinentyp",
   "field.bootargs_extra": "Zusätzliche Kernel-Bootargs",
+  "field.build_dir": "Build- / Arbeitsverzeichnis",
   "field.workspace_dir": "Arbeitsverzeichnis",
   "field.image_name": "RootFS-Imagename",
   "field.build_jobs": "Parallele Build-Jobs (-j)",

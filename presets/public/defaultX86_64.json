@@ -13,6 +13,7 @@
     "dtb": "",
     "qemuMachine": "q35",
     "hostname": "rootcraft-x86",
+    "buildDir": "build/x86_64",
     "imageName": "rootcraft-x86_64.img",
     "buildJobs": 1
   },

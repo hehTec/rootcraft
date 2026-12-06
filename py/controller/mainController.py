@@ -17,6 +17,7 @@ from typing import List, Optional, Tuple
 from py.model.configModel import ConfigModel
 from py.model.i18nModel import I18nModel
 from py.view.mainWindow import MainWindow
+from py.view.targetTabView import TargetTabView
 
 C_RESET = "\033[0m"
 C_BOLD = "\033[1m"
@@ -45,6 +46,14 @@ class MainController:
             "onLanguageChange": self.handleLanguageChange,
         }
         self.view = MainWindow(self.root, i18n=self.i18n, callbacks=callbacks)
+
+        self.targetTab = TargetTabView(
+            parent=self.view.tabFrames["target"],
+            i18n=self.i18n,
+            onApplyArchDefaults=self.handleApplyArchDefaults,
+        )
+        self.view.registerTranslatableView(self.targetTab)
+
         self._initializeState()
 
     def _initializeState(self) -> None:
@@ -57,6 +66,7 @@ class MainController:
             self.model.setValue("meta.uiLanguage", self.i18n.currentLang)
             self.model.saveActiveConfig()
 
+        self.targetTab.populateFromConfig(cfg)
         self.view.applyTranslations()
 
         presets = [p.name for p in self.model.listPublicPresets()]
@@ -71,7 +81,19 @@ class MainController:
             f"{C_CYAN}[INIT]{C_RESET} Loaded {self.model.activeConfigPath} (UI Language: {C_BOLD}{self.i18n.currentLang}{C_RESET})"
         )
 
+    def _syncViewsToModel(self) -> None:
+        """Collect all active tab widget values into ConfigModel."""
+        for dotPath, value in self.targetTab.collectToUpdates().items():
+            self.model.setValue(dotPath, value)
+
+    def handleApplyArchDefaults(self, arch: str) -> None:
+        self._syncViewsToModel()
+        self.view.appendLog(
+            f"{C_CYAN}[TARGET]{C_RESET} Applied architecture defaults for '{C_BOLD}{arch}{C_RESET}'."
+        )
+
     def handleLanguageChange(self, langCode: str) -> None:
+        self._syncViewsToModel()
         applied = self.i18n.setLanguage(langCode)
         self.model.setValue("meta.uiLanguage", applied)
         self.model.saveActiveConfig()
@@ -92,11 +114,14 @@ class MainController:
 
         cfg = self.model.loadPreset(presetPath)
         self.model.saveActiveConfig()
+        self.targetTab.populateFromConfig(cfg)
+
         arch = cfg.get("target", {}).get("arch", "unknown")
         self.view.setStatus(f"Loaded preset: {presetFilename} ({arch})")
         self.view.appendLog(f"{C_GREEN}[PRESET]{C_RESET} Applied '{presetFilename}' -> presets/customActive.json")
 
     def handleSaveConfig(self) -> None:
+        self._syncViewsToModel()
         errors = self.model.validate()
         if errors:
             for err in errors:
@@ -105,7 +130,11 @@ class MainController:
             return
 
         savedPath = self.model.saveActiveConfig()
-        self.view.setStatus(self.i18n.t("toolbar.status_saved"))
+        arch = self.model.getValue("target.arch", "unknown")
+        presetName = self.model.getValue("meta.presetName", "Custom Active")
+        self.view.setStatus(
+            f"{self.i18n.t('toolbar.status_saved')} | {presetName} ({arch}) | Lang: {self.i18n.currentLang}"
+        )
         self.view.appendLog(f"{C_GREEN}[SAVE]{C_RESET} Configuration written to {savedPath}")
 
     @staticmethod

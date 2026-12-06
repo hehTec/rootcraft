@@ -33,6 +33,7 @@ DEFAULT_CONFIG_TEMPLATE: Dict[str, Any] = {
         "dtb": "",
         "qemuMachine": "virt",
         "hostname": "rootcraft-arm64",
+        "buildDir": "build/aarch64",
         "imageName": "rootcraft-aarch64.img",
         "buildJobs": 1,
     },
@@ -104,7 +105,6 @@ DEFAULT_CONFIG_TEMPLATE: Dict[str, Any] = {
         "extraArgs": "-nographic",
     },
 }
-
 
 class ConfigModel:
     """Manages RootCraft 7-tab JSON presets and active configuration state."""
@@ -217,6 +217,10 @@ class ConfigModel:
         arch = self.getValue("target.arch")
         if arch not in SUPPORTED_ARCHS:
             errors.append(f"Unsupported target.arch '{arch}'.")
+
+        buildDir = self.getValue("target.buildDir", "")
+        if not isinstance(buildDir, str) or not buildDir.strip():
+            errors.append("target.buildDir must be a non-empty directory path.")
 
         buildJobs = self.getValue("target.buildJobs", 0)
         if not isinstance(buildJobs, int) or buildJobs < 1:

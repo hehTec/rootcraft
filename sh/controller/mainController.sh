@@ -15,6 +15,8 @@ source "${rootCraftDir}/sh/model/jsonIo.sh"
 source "${rootCraftDir}/sh/model/i18nIo.sh"
 # shellcheck source=../view/mainWindow.sh
 source "${rootCraftDir}/sh/view/mainWindow.sh"
+# shellcheck source=../view/targetTabView.sh
+source "${rootCraftDir}/sh/view/targetTabView.sh"
 
 handleSelectPublicPreset() {
     local -a presets=()
@@ -98,7 +100,7 @@ runMainController() {
         selection=$(renderMainMenuView "${presetName}" "${targetArch}")
 
         case "${selection^^}" in
-            "I") renderSkeletonTabPlaceholder "$(i18nGet 'tab.target')" ;;
+            "I") renderTargetTabView ;;
             "K") renderSkeletonTabPlaceholder "$(i18nGet 'tab.kernel')" ;;
             "T") renderSkeletonTabPlaceholder "$(i18nGet 'tab.security')" ;;
             "N") renderSkeletonTabPlaceholder "$(i18nGet 'tab.network')" ;;

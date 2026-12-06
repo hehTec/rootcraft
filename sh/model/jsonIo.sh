@@ -44,6 +44,7 @@ ensureActiveConfig() {
     "dtb": "",
     "qemuMachine": "virt",
     "hostname": "rootcraft-arm64",
+    "buildDir": "build/aarch64",
     "imageName": "rootcraft-aarch64.img",
     "buildJobs": 1
   },
@@ -221,6 +222,13 @@ validateActiveConfig() {
             return 1
             ;;
     esac
+
+    local buildDir
+    buildDir=$(jsonGet "target.buildDir" "")
+    if [[ -z "${buildDir}" ]]; then
+        printf "[ERROR] target.buildDir must be a non-empty directory path.\n" >&2
+        return 1
+    fi
 
     local memMb
     memMb=$(jsonGet "qemu.memoryMb" "0")

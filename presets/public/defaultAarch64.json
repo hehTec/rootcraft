@@ -13,6 +13,7 @@
     "dtb": "",
     "qemuMachine": "virt",
     "hostname": "rootcraft-arm64",
+    "buildDir": "build/aarch64",
     "imageName": "rootcraft-aarch64.img",
     "buildJobs": 1
   },

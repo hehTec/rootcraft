@@ -32,6 +32,7 @@
   "field.dtb": "Device Tree Blob (.dtb)",
   "field.qemu_machine": "QEMU Machine Profile",
   "field.hostname": "System Hostname (.local)",
+  "field.build_dir": "Build / Workspace Folder",
   "field.image_name": "Output Image Name",
   "field.build_jobs": "Parallel Make Jobs (-j)",
   "field.source_type": "Kernel Source Type",
