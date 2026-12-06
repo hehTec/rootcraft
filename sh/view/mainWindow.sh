@@ -24,7 +24,7 @@ detectTuiEngine() {
         return
     fi
 
-    # Prefer dialog because 'dialog --colors' renders inline text colors inside --textbox
+    # Prefer dialog because 'dialog --colors' renders inline text colors and 3 bottom buttons
     if command -v dialog >/dev/null 2>&1; then
         printf "dialog"
     elif command -v whiptail >/dev/null 2>&1; then
@@ -34,9 +34,32 @@ detectTuiEngine() {
     fi
 }
 
+calcTuiBoxDimensions() {
+    local maxH="${1:-24}"
+    local minH="${2:-18}"
+    local termLines termCols boxHeight boxWidth listHeight
+    termLines=$(tput lines 2>/dev/null || echo 24)
+    termCols=$(tput cols 2>/dev/null || echo 112)
+
+    boxHeight=$(( termLines - 2 ))
+    [[ "${boxHeight}" -gt "${maxH}" ]] && boxHeight="${maxH}"
+    [[ "${boxHeight}" -lt "${minH}" ]] && boxHeight="${minH}"
+
+    boxWidth=$(( termCols - 6 ))
+    [[ "${boxWidth}" -gt 112 ]] && boxWidth=112
+    [[ "${boxWidth}" -lt 76 ]] && boxWidth=76
+
+    listHeight=$(( boxHeight - 8 ))
+    [[ "${listHeight}" -lt 8 ]] && listHeight=8
+
+    printf "%d %d %d" "${boxHeight}" "${boxWidth}" "${listHeight}"
+}
+
 renderMainMenuView() {
     local presetName="$1"
     local targetArch="$2"
+    local prevStepLabel="${3:-}"
+    local nextStepLabel="${4:-}"
     local tuiEngine
     tuiEngine=$(detectTuiEngine)
 
@@ -59,70 +82,98 @@ renderMainMenuView() {
     local statusBanner="Active: ${presetName} | Arch: ${targetArch} | Lang: ${activeLang}"
 
     if [[ -n "${tuiEngine}" ]]; then
-        local termLines termCols boxHeight boxWidth listHeight
-        termLines=$(tput lines 2>/dev/null || echo 24)
-        termCols=$(tput cols 2>/dev/null || echo 80)
-
-        boxHeight=$(( termLines - 3 ))
-        [[ "${boxHeight}" -gt 22 ]] && boxHeight=22
-        [[ "${boxHeight}" -lt 16 ]] && boxHeight=16
-
-        boxWidth=$(( termCols - 4 ))
-        [[ "${boxWidth}" -gt 78 ]] && boxWidth=78
-        [[ "${boxWidth}" -lt 60 ]] && boxWidth=60
-
-        listHeight=$(( boxHeight - 8 ))
-        [[ "${listHeight}" -lt 6 ]] && listHeight=6
-
-        local -a extraArgs=()
-        [[ "${tuiEngine}" == "dialog" ]] && extraArgs+=("--colors")
+        local boxHeight boxWidth listHeight
+        read -r boxHeight boxWidth listHeight < <(calcTuiBoxDimensions 24 19)
 
         local choice=""
-        set +e
-        choice=$("${tuiEngine}" "${extraArgs[@]}" --title "${appTitle}" \
-            --menu "${statusBanner}" \
-            "${boxHeight}" "${boxWidth}" "${listHeight}" \
-            "I" "${tTab1}" \
-            "K" "${tTab2}" \
-            "T" "${tTab3}" \
-            "N" "${tTab4}" \
-            "W" "${tTab5}" \
-            "C" "${tTab6}" \
-            "B" "${tTab7}" \
-            "P" "${tLoadPreset}" \
-            "S" "${tSaveConfig}" \
-            "E" "${tCheckEnv} (scripts/checkEnv.sh)" \
-            "L" "${tLang} (${activeLang})" \
-            "Q" "Quit" \
-            3>&1 1>&2 2>&3)
-        local exitCode=$?
-        set -e
+        local exitCode=0
 
-        if [[ "${exitCode}" -ne 0 ]]; then
-            printf "Q"
+        if [[ "${tuiEngine}" == "dialog" ]]; then
+            set +e
+            choice=$(dialog --colors \
+                --ok-label "Select" \
+                --help-button --help-label "< Back" \
+                --extra-button --extra-label "Next >" \
+                --cancel-label "Quit" \
+                --title "${appTitle}" \
+                --menu "${statusBanner}" \
+                "${boxHeight}" "${boxWidth}" "${listHeight}" \
+                "I" "1. ${tTab1}" \
+                "K" "2. ${tTab2}" \
+                "T" "3. ${tTab3}" \
+                "N" "4. ${tTab4}" \
+                "W" "5. ${tTab5}" \
+                "C" "6. ${tTab6}" \
+                "B" "7. ${tTab7}" \
+                "P" "${tLoadPreset}" \
+                "S" "${tSaveConfig}" \
+                "E" "${tCheckEnv} (scripts/checkEnv.sh)" \
+                "L" "${tLang} (${activeLang})" \
+                3>&1 1>&2 2>&3)
+            exitCode=$?
+            set -e
+
+            if [[ "${exitCode}" -eq 2 ]]; then
+                printf "<"
+            elif [[ "${exitCode}" -eq 3 ]]; then
+                printf ">"
+            elif [[ "${exitCode}" -ne 0 ]]; then
+                printf "Q"
+            else
+                printf "%s" "${choice}"
+            fi
         else
-            printf "%s" "${choice}"
+            set +e
+            choice=$(whiptail \
+                --ok-button "Select" \
+                --cancel-button "Quit" \
+                --title "${appTitle}" \
+                --menu "${statusBanner}" \
+                "${boxHeight}" "${boxWidth}" "${listHeight}" \
+                "I" "1. ${tTab1}" \
+                "K" "2. ${tTab2}" \
+                "T" "3. ${tTab3}" \
+                "N" "4. ${tTab4}" \
+                "W" "5. ${tTab5}" \
+                "C" "6. ${tTab6}" \
+                "B" "7. ${tTab7}" \
+                "P" "${tLoadPreset}" \
+                "S" "${tSaveConfig}" \
+                "E" "${tCheckEnv} (scripts/checkEnv.sh)" \
+                "L" "${tLang} (${activeLang})" \
+                "<" "< Back (${prevStepLabel})" \
+                ">" "Next > (${nextStepLabel})" \
+                3>&1 1>&2 2>&3)
+            exitCode=$?
+            set -e
+
+            if [[ "${exitCode}" -ne 0 ]]; then
+                printf "Q"
+            else
+                printf "%s" "${choice}"
+            fi
         fi
     else
         initAnsiColors
-        printf "\n${cCyan}+--------------------------------------------------------------------+${cReset}\n" >&2
-        printf "${cCyan}|${cReset} ${cBold}%-66s${cReset} ${cCyan}|${cReset}\n" "${appTitle}" >&2
-        printf "${cCyan}|${cReset} ${cGreen}%-66s${cReset} ${cCyan}|${cReset}\n" "${statusBanner}" >&2
-        printf "${cCyan}+--------------------------------------------------------------------+${cReset}\n" >&2
-        printf "  ${cYellow}[I]${cReset} %s\n" "${tTab1}" >&2
-        printf "  ${cYellow}[K]${cReset} %s\n" "${tTab2}" >&2
-        printf "  ${cYellow}[T]${cReset} %s\n" "${tTab3}" >&2
-        printf "  ${cYellow}[N]${cReset} %s\n" "${tTab4}" >&2
-        printf "  ${cYellow}[W]${cReset} %s\n" "${tTab5}" >&2
-        printf "  ${cYellow}[C]${cReset} %s\n" "${tTab6}" >&2
-        printf "  ${cYellow}[B]${cReset} %s\n" "${tTab7}" >&2
-        printf "  ${cDim}------------------------------------------------------------------${cReset}\n" >&2
+        printf "\n${cCyan}+----------------------------------------------------------------------------+${cReset}\n" >&2
+        printf "${cCyan}|${cReset} ${cBold}%-74s${cReset} ${cCyan}|${cReset}\n" "${appTitle}" >&2
+        printf "${cCyan}|${cReset} ${cGreen}%-74s${cReset} ${cCyan}|${cReset}\n" "${statusBanner}" >&2
+        printf "${cCyan}+----------------------------------------------------------------------------+${cReset}\n" >&2
+        printf "  ${cYellow}[I]${cReset} 1. %s\n" "${tTab1}" >&2
+        printf "  ${cYellow}[K]${cReset} 2. %s\n" "${tTab2}" >&2
+        printf "  ${cYellow}[T]${cReset} 3. %s\n" "${tTab3}" >&2
+        printf "  ${cYellow}[N]${cReset} 4. %s\n" "${tTab4}" >&2
+        printf "  ${cYellow}[W]${cReset} 5. %s\n" "${tTab5}" >&2
+        printf "  ${cYellow}[C]${cReset} 6. %s\n" "${tTab6}" >&2
+        printf "  ${cYellow}[B]${cReset} 7. %s\n" "${tTab7}" >&2
+        printf "  ${cDim}--------------------------------------------------------------------------${cReset}\n" >&2
         printf "  ${cBlue}[P]${cReset} %s\n" "${tLoadPreset}" >&2
         printf "  ${cBlue}[S]${cReset} %s\n" "${tSaveConfig}" >&2
         printf "  ${cBlue}[E]${cReset} %s\n" "${tCheckEnv}" >&2
         printf "  ${cBlue}[L]${cReset} %s (%s)\n" "${tLang}" "${activeLang}" >&2
-        printf "  ${cYellow}[Q]${cReset} Quit\n" >&2
-        printf "${cCyan}+--------------------------------------------------------------------+${cReset}\n" >&2
+        printf "  ${cDim}--------------------------------------------------------------------------${cReset}\n" >&2
+        printf "  ${cGreen}[<]${cReset} < Back (%s)   ${cGreen}[>]${cReset} Next > (%s)   ${cYellow}[Q]${cReset} Quit\n" "${prevStepLabel}" "${nextStepLabel}" >&2
+        printf "${cCyan}+----------------------------------------------------------------------------+${cReset}\n" >&2
         printf "${cBold}Select option:${cReset} " >&2
         local asciiChoice=""
         read -r asciiChoice
@@ -139,7 +190,7 @@ renderMessageModal() {
     if [[ -n "${tuiEngine}" ]]; then
         local -a extraArgs=()
         [[ "${tuiEngine}" == "dialog" ]] && extraArgs+=("--colors")
-        "${tuiEngine}" "${extraArgs[@]}" --title "${title}" --msgbox "${message}" 12 70 3>&1 1>&2 2>&3 || true
+        "${tuiEngine}" "${extraArgs[@]}" --title "${title}" --msgbox "${message}" 12 86 3>&1 1>&2 2>&3 || true
     else
         initAnsiColors
         printf "\n${cCyan}[%s]${cReset} %s\n" "${title}" "${message}" >&2
@@ -158,7 +209,7 @@ renderConfirmModal() {
         local -a extraArgs=()
         [[ "${tuiEngine}" == "dialog" ]] && extraArgs+=("--colors")
         set +e
-        "${tuiEngine}" "${extraArgs[@]}" --title "${title}" --yesno "${question}" 11 70 3>&1 1>&2 2>&3
+        "${tuiEngine}" "${extraArgs[@]}" --title "${title}" --yesno "${question}" 11 86 3>&1 1>&2 2>&3
         local rc=$?
         set -e
         return "${rc}"
@@ -178,17 +229,8 @@ renderTextModal() {
     tuiEngine=$(detectTuiEngine)
 
     if [[ -n "${tuiEngine}" ]]; then
-        local termLines termCols boxHeight boxWidth
-        termLines=$(tput lines 2>/dev/null || echo 24)
-        termCols=$(tput cols 2>/dev/null || echo 80)
-
-        boxHeight=$(( termLines - 3 ))
-        [[ "${boxHeight}" -gt 22 ]] && boxHeight=22
-        [[ "${boxHeight}" -lt 15 ]] && boxHeight=15
-
-        boxWidth=$(( termCols - 4 ))
-        [[ "${boxWidth}" -gt 78 ]] && boxWidth=78
-        [[ "${boxWidth}" -lt 60 ]] && boxWidth=60
+        local boxHeight boxWidth _listHeight
+        read -r boxHeight boxWidth _listHeight < <(calcTuiBoxDimensions 24 16)
 
         local tmpFile
         tmpFile=$(mktemp)
@@ -233,7 +275,7 @@ renderPresetSelectorView() {
         local selectedIdx=""
         set +e
         selectedIdx=$("${tuiEngine}" --title "${title}" \
-            --menu "Select a board preset:" 16 68 8 \
+            --menu "Select a board preset:" 16 84 8 \
             "${menuItems[@]}" \
             3>&1 1>&2 2>&3)
         local rc=$?
@@ -279,7 +321,7 @@ renderLanguageSelectorView() {
         local chosen=""
         set +e
         chosen=$("${tuiEngine}" --title "${title}" \
-            --menu "Select UI language:" 14 54 5 \
+            --menu "Select UI language:" 14 72 5 \
             "${menuItems[@]}" \
             3>&1 1>&2 2>&3)
         local rc=$?

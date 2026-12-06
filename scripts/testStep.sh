@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later OR Commercial
 # Copyright (c) 2026 Heh Tec UG (haftungsbeschränkt) <hehtec.de@gmail.com>
 #
-# RootCraft — Diagnostic Integration & Regression Test Suite (Step 0–3)
+# RootCraft — Diagnostic Integration & Regression Test Suite (Step 0–5)
 
 set -u
 
@@ -83,6 +83,21 @@ requiredShellFiles=(
     "sh/controller/mainController.sh"
     "sh/view/mainWindow.sh"
     "sh/view/targetTabView.sh"
+    "sh/view/kernelTabView.sh"
+    "sh/view/securityTabView.sh"
+    "sh/view/networkTabView.sh"
+    "sh/view/servicesTabView.sh"
+    "sh/view/ideTabView.sh"
+    "sh/view/buildTabView.sh"
+    "sh/tasks/taskCommon.sh"
+    "sh/tasks/01ApplyImage.sh"
+    "sh/tasks/01bMenuconfig.sh"
+    "sh/tasks/02GenSsl.sh"
+    "sh/tasks/03ApplyWifiSsh.sh"
+    "sh/tasks/04ApplyServices.sh"
+    "sh/tasks/05GenIde.sh"
+    "sh/tasks/06BuildImage.sh"
+    "sh/tasks/07RunQemu.sh"
 )
 
 for relFile in "${requiredShellFiles[@]}"; do
@@ -100,6 +115,14 @@ done
 assertExecutable "rootcraft.sh"
 assertExecutable "rootcraft.py"
 assertExecutable "scripts/checkEnv.sh"
+assertExecutable "sh/tasks/01ApplyImage.sh"
+assertExecutable "sh/tasks/01bMenuconfig.sh"
+assertExecutable "sh/tasks/02GenSsl.sh"
+assertExecutable "sh/tasks/03ApplyWifiSsh.sh"
+assertExecutable "sh/tasks/04ApplyServices.sh"
+assertExecutable "sh/tasks/05GenIde.sh"
+assertExecutable "sh/tasks/06BuildImage.sh"
+assertExecutable "sh/tasks/07RunQemu.sh"
 
 if [ -f "${repoRoot}/scripts/checkEnv.sh" ]; then
     checkEnvOut="${tempDir}/checkEnv.out"
@@ -114,9 +137,9 @@ if [ -f "${repoRoot}/scripts/checkEnv.sh" ]; then
 fi
 
 # =============================================================================
-# 2. Localization Assets, Python Models & Step 3 Target Schema
+# 2. Localization Assets, Python Models & All 7 Symmetric Tab Views (Step 4)
 # =============================================================================
-printSection "2. i18n Dictionaries, Python Models & Step 3 Target View"
+printSection "2. i18n Dictionaries, Python Models & Step 4 Symmetric Views"
 
 assertFileExists "i18n/en.json"
 assertFileExists "i18n/de.json"
@@ -125,6 +148,12 @@ assertFileExists "presets/public/defaultX86_64.json"
 assertFileExists "py/model/i18nModel.py"
 assertFileExists "py/model/configModel.py"
 assertFileExists "py/view/targetTabView.py"
+assertFileExists "py/view/kernelTabView.py"
+assertFileExists "py/view/securityTabView.py"
+assertFileExists "py/view/networkTabView.py"
+assertFileExists "py/view/servicesTabView.py"
+assertFileExists "py/view/ideTabView.py"
+assertFileExists "py/view/buildTabView.py"
 
 if command -v python3 >/dev/null 2>&1; then
     pyDiagOut="${tempDir}/pyModel.out"
@@ -151,6 +180,11 @@ requiredKeys = [
     "toolbar.check_env",
     "toolbar.language",
     "tab.target",
+    "tab.kernel",
+    "tab.security",
+    "tab.network",
+    "tab.services",
+    "tab.ide",
     "tab.build",
     "field.build_dir",
 ]
@@ -161,8 +195,20 @@ for reqKey in requiredKeys:
 from py.model.i18nModel import I18nModel
 from py.model.configModel import ConfigModel
 import py.view.targetTabView as targetViewMod
+import py.view.kernelTabView as kernelViewMod
+import py.view.securityTabView as securityViewMod
+import py.view.networkTabView as networkViewMod
+import py.view.servicesTabView as servicesViewMod
+import py.view.ideTabView as ideViewMod
+import py.view.buildTabView as buildViewMod
 
 assert hasattr(targetViewMod, "TargetTabView"), "TargetTabView class missing"
+assert hasattr(kernelViewMod, "KernelTabView"), "KernelTabView class missing"
+assert hasattr(securityViewMod, "SecurityTabView"), "SecurityTabView class missing"
+assert hasattr(networkViewMod, "NetworkTabView"), "NetworkTabView class missing"
+assert hasattr(servicesViewMod, "ServicesTabView"), "ServicesTabView class missing"
+assert hasattr(ideViewMod, "IdeTabView"), "IdeTabView class missing"
+assert hasattr(buildViewMod, "BuildTabView"), "BuildTabView class missing"
 
 i18nObj = I18nModel(repoRoot)
 i18nObj.setLanguage("en")
@@ -182,21 +228,98 @@ cfgObj.loadPreset(presetFile)
 assert cfgObj.getValue("target.buildDir") == "build/aarch64", "Missing default target.buildDir"
 
 cfgObj.setValue("target.buildDir", "build/customTarget")
+cfgObj.setValue("kernel.components.preemptRt", True)
+cfgObj.setValue("security.certDays", 365)
+cfgObj.setValue("network.sshPort", 2222)
+cfgObj.setValue("services.monitWatchdog", False)
+cfgObj.setValue("ide.cppStandard", "c++23")
+cfgObj.setValue("qemu.memoryMb", 2048)
 cfgObj.saveActiveConfig()
 assert cfgObj.validate() == [], f"Unexpected validation errors: {cfgObj.validate()}"
 
 cfgObj.setValue("target.buildDir", "")
 assert cfgObj.validate(), "Expected validation error for empty target.buildDir"
 
-print("Python I18nModel, ConfigModel & Step 3 TargetTabView checks passed.")
+print("Python I18nModel, ConfigModel & all 7 Step 4 TabViews verified.")
 PYEOF
     then
-        passTest "Python I18nModel, ConfigModel & TargetTabView verified (EN/DE, target.buildDir, R/W)"
+        passTest "Python I18nModel, ConfigModel & all 7 TabViews verified (EN/DE, schema R/W)"
     else
-        failTest "Python Step 3 verification failed" "$(tr '\n' ' ' < "${pyDiagOut}")"
+        failTest "Python Step 4 verification failed" "$(tr '\n' ' ' < "${pyDiagOut}")"
     fi
 else
     failTest "python3 interpreter not found in PATH"
+fi
+
+# =============================================================================
+# 3. Step 5 Backend Worker Scripts End-to-End Verification
+# =============================================================================
+printSection "3. Step 5 Backend Worker Scripts (01ApplyImage .. 07RunQemu)"
+
+if command -v jq >/dev/null 2>&1; then
+    sandboxRoot="${tempDir}/sandboxRepo"
+    mkdir -p "${sandboxRoot}/presets/public" "${sandboxRoot}/sh"
+    cp -r "${repoRoot}/presets/public/"* "${sandboxRoot}/presets/public/"
+    cp -r "${repoRoot}/sh/"* "${sandboxRoot}/sh/"
+
+    testBuildDir="${tempDir}/outBuild"
+    testIdeDir="${tempDir}/outIde"
+
+    jq --arg bdir "${testBuildDir}" --arg idir "${testIdeDir}" \
+        '.target.buildDir = $bdir | .ide.workspaceDir = $idir | .meta.isPublic = false' \
+        "${sandboxRoot}/presets/public/defaultAarch64.json" > "${sandboxRoot}/presets/customActive.json"
+
+    taskOut="${tempDir}/tasks.out"
+    if (
+        export rootCraftDir="${sandboxRoot}"
+        bash "${sandboxRoot}/sh/tasks/01ApplyImage.sh" &&
+        bash "${sandboxRoot}/sh/tasks/01bMenuconfig.sh" </dev/null &&
+        bash "${sandboxRoot}/sh/tasks/02GenSsl.sh" &&
+        bash "${sandboxRoot}/sh/tasks/03ApplyWifiSsh.sh" &&
+        bash "${sandboxRoot}/sh/tasks/04ApplyServices.sh" &&
+        bash "${sandboxRoot}/sh/tasks/05GenIde.sh" &&
+        bash "${sandboxRoot}/sh/tasks/06BuildImage.sh" &&
+        bash "${sandboxRoot}/sh/tasks/07RunQemu.sh"
+    ) >"${taskOut}" 2>&1; then
+        passTest "All Step 5 task scripts (01..07) executed without errors"
+    else
+        failTest "Step 5 task pipeline failed" "$(tail -n 10 "${taskOut}" | tr '\n' ' ')"
+    fi
+
+    expectedArtifacts=(
+        "${testBuildDir}/generated/rootcraftKernel.fragment"
+        "${testBuildDir}/generated/rootcraftBuildroot.fragment"
+        "${testBuildDir}/generated/rootcraftServices.fragment"
+        "${testBuildDir}/pki/rootcraftCa.crt"
+        "${testBuildDir}/pki/device.crt"
+        "${testBuildDir}/rootfsOverlay/etc/ssl/rootcraft/lighttpd.pem"
+        "${testBuildDir}/rootfsOverlay/etc/hostapd/hostapd.conf"
+        "${testBuildDir}/rootfsOverlay/etc/default/dropbear"
+        "${testBuildDir}/rootfsOverlay/etc/motd"
+        "${testBuildDir}/rootfsOverlay/etc/lighttpd/lighttpd.conf"
+        "${testBuildDir}/rootfsOverlay/etc/avahi/avahi-daemon.conf"
+        "${testBuildDir}/rootfsOverlay/etc/monitrc"
+        "${testBuildDir}/rootfsOverlay/etc/nftables.conf"
+        "${testBuildDir}/launchQemu.sh"
+        "${testIdeDir}/CMakeLists.txt"
+        "${testIdeDir}/src/main.cpp"
+        "${testIdeDir}/toolchain.cmake"
+    )
+
+    missingArtifacts=()
+    for artifact in "${expectedArtifacts[@]}"; do
+        if [ ! -f "${artifact}" ]; then
+            missingArtifacts+=("${artifact}")
+        fi
+    done
+
+    if [ "${#missingArtifacts[@]}" -eq 0 ]; then
+        passTest "All 17 Step 5 generated build, PKI, overlay, IDE & QEMU artifacts verified"
+    else
+        failTest "Missing expected Step 5 artifacts" "${missingArtifacts[*]}"
+    fi
+else
+    skipTest "Step 5 worker script test skipped" "jq not installed"
 fi
 
 # =============================================================================

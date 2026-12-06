@@ -17,6 +17,18 @@ source "${rootCraftDir}/sh/model/i18nIo.sh"
 source "${rootCraftDir}/sh/view/mainWindow.sh"
 # shellcheck source=../view/targetTabView.sh
 source "${rootCraftDir}/sh/view/targetTabView.sh"
+# shellcheck source=../view/kernelTabView.sh
+source "${rootCraftDir}/sh/view/kernelTabView.sh"
+# shellcheck source=../view/securityTabView.sh
+source "${rootCraftDir}/sh/view/securityTabView.sh"
+# shellcheck source=../view/networkTabView.sh
+source "${rootCraftDir}/sh/view/networkTabView.sh"
+# shellcheck source=../view/servicesTabView.sh
+source "${rootCraftDir}/sh/view/servicesTabView.sh"
+# shellcheck source=../view/ideTabView.sh
+source "${rootCraftDir}/sh/view/ideTabView.sh"
+# shellcheck source=../view/buildTabView.sh
+source "${rootCraftDir}/sh/view/buildTabView.sh"
 
 handleSelectPublicPreset() {
     local -a presets=()
@@ -88,25 +100,69 @@ handleChangeLanguage() {
     fi
 }
 
+openWizardStepByIndex() {
+    local idx="$1"
+    case "${idx}" in
+        0) renderTargetTabView ;;
+        1) renderKernelTabView ;;
+        2) renderSecurityTabView ;;
+        3) renderNetworkTabView ;;
+        4) renderServicesTabView ;;
+        5) renderIdeTabView ;;
+        6) renderBuildTabView ;;
+    esac
+}
+
+getWizardStepTitleByIndex() {
+    local idx="$1"
+    case "${idx}" in
+        0) printf "1/7: %s" "$(i18nGet 'tab.target' 'Target & Image')" ;;
+        1) printf "2/7: %s" "$(i18nGet 'tab.kernel' 'Kernel & Modules')" ;;
+        2) printf "3/7: %s" "$(i18nGet 'tab.security' 'TLS & Root CA')" ;;
+        3) printf "4/7: %s" "$(i18nGet 'tab.network' 'Wi-Fi & SSH')" ;;
+        4) printf "5/7: %s" "$(i18nGet 'tab.services' 'Services & Watchdog')" ;;
+        5) printf "6/7: %s" "$(i18nGet 'tab.ide' 'Eclipse CDT4 IDE')" ;;
+        6) printf "7/7: %s" "$(i18nGet 'tab.build' 'Build & QEMU')" ;;
+    esac
+}
+
 runMainController() {
     ensureActiveConfig || return 1
     initUiLanguage
 
+    local wizardStepIdx=0
+
     while true; do
-        local presetName targetArch selection
+        local presetName targetArch prevStepIdx prevStepLabel nextStepLabel selection
         presetName=$(jsonGet "meta.presetName" "Custom Active")
         targetArch=$(jsonGet "target.arch" "aarch64")
 
-        selection=$(renderMainMenuView "${presetName}" "${targetArch}")
+        prevStepIdx=$(( wizardStepIdx > 0 ? wizardStepIdx - 1 : 0 ))
+        prevStepLabel=$(getWizardStepTitleByIndex "${prevStepIdx}")
+        nextStepLabel=$(getWizardStepTitleByIndex "${wizardStepIdx}")
+
+        selection=$(renderMainMenuView "${presetName}" "${targetArch}" "${prevStepLabel}" "${nextStepLabel}")
 
         case "${selection^^}" in
-            "I") renderTargetTabView ;;
-            "K") renderSkeletonTabPlaceholder "$(i18nGet 'tab.kernel')" ;;
-            "T") renderSkeletonTabPlaceholder "$(i18nGet 'tab.security')" ;;
-            "N") renderSkeletonTabPlaceholder "$(i18nGet 'tab.network')" ;;
-            "W") renderSkeletonTabPlaceholder "$(i18nGet 'tab.services')" ;;
-            "C") renderSkeletonTabPlaceholder "$(i18nGet 'tab.ide')" ;;
-            "B") renderSkeletonTabPlaceholder "$(i18nGet 'tab.build')" ;;
+            "<")
+                if [[ "${wizardStepIdx}" -gt 0 ]]; then
+                    wizardStepIdx=$((wizardStepIdx - 1))
+                fi
+                openWizardStepByIndex "${wizardStepIdx}"
+                ;;
+            ">")
+                openWizardStepByIndex "${wizardStepIdx}"
+                if [[ "${wizardStepIdx}" -lt 6 ]]; then
+                    wizardStepIdx=$((wizardStepIdx + 1))
+                fi
+                ;;
+            "I") renderTargetTabView;   wizardStepIdx=1 ;;
+            "K") renderKernelTabView;   wizardStepIdx=2 ;;
+            "T") renderSecurityTabView; wizardStepIdx=3 ;;
+            "N") renderNetworkTabView;  wizardStepIdx=4 ;;
+            "W") renderServicesTabView; wizardStepIdx=5 ;;
+            "C") renderIdeTabView;      wizardStepIdx=6 ;;
+            "B") renderBuildTabView;    wizardStepIdx=6 ;;
             "P") handleSelectPublicPreset ;;
             "S") handleValidateConfig ;;
             "E") handleCheckEnv ;;

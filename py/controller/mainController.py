@@ -12,11 +12,17 @@ import subprocess
 import threading
 import tkinter as tk
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 from py.model.configModel import ConfigModel
 from py.model.i18nModel import I18nModel
+from py.view.buildTabView import BuildTabView
+from py.view.ideTabView import IdeTabView
+from py.view.kernelTabView import KernelTabView
 from py.view.mainWindow import MainWindow
+from py.view.networkTabView import NetworkTabView
+from py.view.securityTabView import SecurityTabView
+from py.view.servicesTabView import ServicesTabView
 from py.view.targetTabView import TargetTabView
 
 C_RESET = "\033[0m"
@@ -32,7 +38,7 @@ MISSING_PKG_RE = re.compile(r"\[(MISS|OPT)\]\s+(\S+)\s+->\s+pkg:\s+(.+)")
 
 
 class MainController:
-    """Coordinates ConfigModel, I18nModel, CheckEnv, and MainWindow."""
+    """Coordinates ConfigModel, I18nModel, CheckEnv, and all 7 MainWindow tabs."""
 
     def __init__(self, projectRoot: Optional[Path] = None) -> None:
         self.model = ConfigModel(projectRoot=projectRoot)
@@ -52,9 +58,49 @@ class MainController:
             i18n=self.i18n,
             onApplyArchDefaults=self.handleApplyArchDefaults,
         )
-        self.view.registerTranslatableView(self.targetTab)
+        self.kernelTab = KernelTabView(
+            parent=self.view.tabFrames["kernel"],
+            i18n=self.i18n,
+        )
+        self.securityTab = SecurityTabView(
+            parent=self.view.tabFrames["security"],
+            i18n=self.i18n,
+        )
+        self.networkTab = NetworkTabView(
+            parent=self.view.tabFrames["network"],
+            i18n=self.i18n,
+        )
+        self.servicesTab = ServicesTabView(
+            parent=self.view.tabFrames["services"],
+            i18n=self.i18n,
+        )
+        self.ideTab = IdeTabView(
+            parent=self.view.tabFrames["ide"],
+            i18n=self.i18n,
+        )
+        self.buildTab = BuildTabView(
+            parent=self.view.tabFrames["build"],
+            i18n=self.i18n,
+            onRunPipelineStep=self.handleRunPipelineStep,
+        )
+
+        self.allTabViews: List[Any] = [
+            self.targetTab,
+            self.kernelTab,
+            self.securityTab,
+            self.networkTab,
+            self.servicesTab,
+            self.ideTab,
+            self.buildTab,
+        ]
+        for tabView in self.allTabViews:
+            self.view.registerTranslatableView(tabView)
 
         self._initializeState()
+
+    def _populateAllTabs(self, cfg: dict) -> None:
+        for tabView in self.allTabViews:
+            tabView.populateFromConfig(cfg)
 
     def _initializeState(self) -> None:
         cfg = self.model.loadActiveConfig()
@@ -66,7 +112,7 @@ class MainController:
             self.model.setValue("meta.uiLanguage", self.i18n.currentLang)
             self.model.saveActiveConfig()
 
-        self.targetTab.populateFromConfig(cfg)
+        self._populateAllTabs(cfg)
         self.view.applyTranslations()
 
         presets = [p.name for p in self.model.listPublicPresets()]
@@ -82,9 +128,10 @@ class MainController:
         )
 
     def _syncViewsToModel(self) -> None:
-        """Collect all active tab widget values into ConfigModel."""
-        for dotPath, value in self.targetTab.collectToUpdates().items():
-            self.model.setValue(dotPath, value)
+        """Collect all 7 active tab widget values into ConfigModel."""
+        for tabView in self.allTabViews:
+            for dotPath, value in tabView.collectToUpdates().items():
+                self.model.setValue(dotPath, value)
 
     def handleApplyArchDefaults(self, arch: str) -> None:
         self._syncViewsToModel()
@@ -114,20 +161,20 @@ class MainController:
 
         cfg = self.model.loadPreset(presetPath)
         self.model.saveActiveConfig()
-        self.targetTab.populateFromConfig(cfg)
+        self._populateAllTabs(cfg)
 
         arch = cfg.get("target", {}).get("arch", "unknown")
         self.view.setStatus(f"Loaded preset: {presetFilename} ({arch})")
         self.view.appendLog(f"{C_GREEN}[PRESET]{C_RESET} Applied '{presetFilename}' -> presets/customActive.json")
 
-    def handleSaveConfig(self) -> None:
+    def handleSaveConfig(self) -> bool:
         self._syncViewsToModel()
         errors = self.model.validate()
         if errors:
             for err in errors:
                 self.view.appendLog(f"{C_RED}[VALIDATION ERROR]{C_RESET} {err}")
             self.view.setStatus("Save aborted: validation errors detected.")
-            return
+            return False
 
         savedPath = self.model.saveActiveConfig()
         arch = self.model.getValue("target.arch", "unknown")
@@ -136,6 +183,52 @@ class MainController:
             f"{self.i18n.t('toolbar.status_saved')} | {presetName} ({arch}) | Lang: {self.i18n.currentLang}"
         )
         self.view.appendLog(f"{C_GREEN}[SAVE]{C_RESET} Configuration written to {savedPath}")
+        return True
+
+    def handleRunPipelineStep(self, stepId: str) -> None:
+        if not self.handleSaveConfig():
+            return
+
+        taskScript = self.model.projectRoot / "sh" / "tasks" / f"{stepId}.sh"
+        if not taskScript.is_file():
+            self.view.appendLog(
+                f"{C_YELLOW}[PIPELINE]{C_RESET} Worker script 'sh/tasks/{stepId}.sh' is scheduled for Step 5. "
+                f"Active configuration validated and saved."
+            )
+            self.view.setStatus(f"Pipeline step {stepId} ready (Step 5 worker pending)")
+            return
+
+        self.view.setStatus(f"Running pipeline step: {stepId} ...")
+        self.view.appendLog(f"\n{C_BLUE}[PIPELINE]{C_RESET} Executing sh/tasks/{stepId}.sh ...")
+
+        def worker() -> None:
+            env = os.environ.copy()
+            env["FORCE_COLOR"] = "1"
+            proc = subprocess.run(
+                ["bash", str(taskScript)],
+                cwd=str(self.model.projectRoot),
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            output = (proc.stdout + proc.stderr).strip()
+
+            def onDone() -> None:
+                if output:
+                    for line in output.splitlines():
+                        self.view.appendLog(line)
+                if proc.returncode == 0:
+                    self.view.appendLog(f"{C_GREEN}[OK]{C_RESET} Pipeline step '{stepId}' completed.")
+                    self.view.setStatus(f"Completed: {stepId}")
+                else:
+                    self.view.appendLog(
+                        f"{C_RED}[FAIL]{C_RESET} Pipeline step '{stepId}' exited with code {proc.returncode}."
+                    )
+                    self.view.setStatus(f"Failed: {stepId} (exit {proc.returncode})")
+
+            self.root.after(0, onDone)
+
+        threading.Thread(target=worker, daemon=True).start()
 
     @staticmethod
     def _parseMissingPackages(rawOutput: str) -> List[Tuple[str, str, bool]]:
