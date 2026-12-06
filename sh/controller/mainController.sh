@@ -44,6 +44,7 @@ handleSelectPublicPreset() {
             fi
         fi
     fi
+    return 0
 }
 
 handleValidateConfig() {
@@ -55,13 +56,14 @@ handleValidateConfig() {
     else
         renderMessageModal "Validation Failed" "${errOutput}"
     fi
+    return 0
 }
 
 handleCheckEnv() {
     local checkScript="${rootCraftDir}/scripts/checkEnv.sh"
     if [[ ! -f "${checkScript}" ]]; then
         renderMessageModal "Error" "Missing ${checkScript}"
-        return 1
+        return 0
     fi
 
     local title
@@ -81,11 +83,18 @@ handleCheckEnv() {
 
     if [[ "${rc}" -ne 0 ]] || printf "%s" "${plainOut}" | grep -Eq '\[(MISS|OPT)\]'; then
         clear
-        if bash "${checkScript}" --checklist; then
+        local installRc=0
+        set +e
+        bash "${checkScript}" --checklist
+        installRc=$?
+        set -e
+
+        if [[ "${installRc}" -eq 0 ]]; then
             printf "\n${cGreen}Press [ENTER] to return to RootCraft...${cReset}"
             read -r _
         fi
     fi
+    return 0
 }
 
 handleChangeLanguage() {
@@ -98,6 +107,7 @@ handleChangeLanguage() {
             setUiLanguage "${chosen}"
         fi
     fi
+    return 0
 }
 
 openWizardStepByIndex() {
@@ -111,6 +121,7 @@ openWizardStepByIndex() {
         5) renderIdeTabView ;;
         6) renderBuildTabView ;;
     esac
+    return 0
 }
 
 getWizardStepTitleByIndex() {

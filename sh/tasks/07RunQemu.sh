@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# RootCraft — Task 07: Launch QEMU Emulation Instance
+# RootCraft — Task 07: Launch QEMU Emulation Instance & Smoke-Boot Validator
 # Copyright (c) 2026 Heh Tec UG (haftungsbeschränkt)
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # ==============================================================================
@@ -12,6 +12,13 @@ rootCraftDir="${rootCraftDir:-$(cd "${scriptDir}/../.." && pwd)}"
 
 # shellcheck source=taskCommon.sh
 source "${scriptDir}/taskCommon.sh"
+
+smokeTest=0
+case "${1:-}" in
+    --smoke-test)
+        smokeTest=1
+        ;;
+esac
 
 findKernelImage() {
     local searchDirs=(
@@ -33,6 +40,65 @@ findKernelImage() {
         done
     done
     return 1
+}
+
+runQemuSmokeBoot() {
+    local qemuBin="$1"
+    local qemuMachine="$2"
+    local qemuCpu="$3"
+    local memoryMb="$4"
+    local diskImg="$5"
+    local kernelImg="$6"
+    local bootargsExtra="$7"
+
+    local timeoutSec="${ROOTCRAFT_QEMU_SMOKE_TIMEOUT:-5}"
+    local tempSmokeImg=""
+
+    local -a smokeCmd=(
+        "${qemuBin}"
+        -M "${qemuMachine}"
+        -cpu "${qemuCpu}"
+        -smp 1
+        -m "${memoryMb}"
+        -nographic
+        -monitor none
+        -serial stdio
+    )
+
+    if [[ -n "${kernelImg}" ]]; then
+        smokeCmd+=(-kernel "${kernelImg}")
+        [[ -n "${bootargsExtra}" ]] && smokeCmd+=(-append "${bootargsExtra}")
+    fi
+
+    if [[ -n "${diskImg}" ]]; then
+        smokeCmd+=(-drive "file=${diskImg},if=virtio,format=raw")
+    else
+        tempSmokeImg=$(mktemp "${absBuildDir}/.smokeDisk_XXXXXX.img")
+        truncate -s 16M "${tempSmokeImg}"
+        smokeCmd+=(-drive "file=${tempSmokeImg},if=virtio,format=raw")
+    fi
+
+    taskLogInfo "Running headless QEMU smoke-boot check (${timeoutSec}s timeout)..."
+    local smokeLog
+    smokeLog=$(mktemp)
+
+    set +e
+    timeout "${timeoutSec}" "${smokeCmd[@]}" </dev/null >"${smokeLog}" 2>&1
+    local rc=$?
+    set -e
+
+    [[ -n "${tempSmokeImg}" ]] && rm -f "${tempSmokeImg}"
+
+    if [[ "${rc}" -eq 0 || "${rc}" -eq 124 ]]; then
+        taskLogOk "QEMU headless smoke-boot verified (${qemuBin} -M ${qemuMachine}, exit=${rc})."
+        rm -f "${smokeLog}"
+        return 0
+    else
+        taskLogError "QEMU smoke-boot failed with exit code ${rc}:"
+        cat "${smokeLog}" >&2
+        rm -f "${smokeLog}"
+        return 1
+    fi
 }
 
 main() {
@@ -113,6 +179,11 @@ main() {
     if ! command -v "${qemuBin}" >/dev/null 2>&1; then
         taskLogWarn "'${qemuBin}' is not installed on host. Install QEMU or run './scripts/checkEnv.sh'."
         exit 0
+    fi
+
+    if [[ "${smokeTest}" -eq 1 ]]; then
+        runQemuSmokeBoot "${qemuBin}" "${qemuMachine}" "${qemuCpu}" "${memoryMb}" "${diskImg}" "${kernelImg}" "${bootargsExtra}"
+        exit $?
     fi
 
     if [[ -z "${diskImg}" && -z "${kernelImg}" ]]; then

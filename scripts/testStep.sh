@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later OR Commercial
 # Copyright (c) 2026 Heh Tec UG (haftungsbeschränkt) <hehtec.de@gmail.com>
 #
-# RootCraft — Diagnostic Integration & Regression Test Suite (Step 0–5)
+# RootCraft — Diagnostic Integration & Regression Test Suite (Step 0–6)
 
 set -u
 
@@ -90,6 +90,7 @@ requiredShellFiles=(
     "sh/view/ideTabView.sh"
     "sh/view/buildTabView.sh"
     "sh/tasks/taskCommon.sh"
+    "sh/tasks/00FetchSources.sh"
     "sh/tasks/01ApplyImage.sh"
     "sh/tasks/01bMenuconfig.sh"
     "sh/tasks/02GenSsl.sh"
@@ -115,6 +116,7 @@ done
 assertExecutable "rootcraft.sh"
 assertExecutable "rootcraft.py"
 assertExecutable "scripts/checkEnv.sh"
+assertExecutable "sh/tasks/00FetchSources.sh"
 assertExecutable "sh/tasks/01ApplyImage.sh"
 assertExecutable "sh/tasks/01bMenuconfig.sh"
 assertExecutable "sh/tasks/02GenSsl.sh"
@@ -252,13 +254,13 @@ else
 fi
 
 # =============================================================================
-# 3. Step 5 Backend Worker Scripts End-to-End Verification
+# 3. Step 5 & Step 6 Backend Worker Scripts + QEMU Smoke-Boot Verification
 # =============================================================================
-printSection "3. Step 5 Backend Worker Scripts (01ApplyImage .. 07RunQemu)"
+printSection "3. Step 5 & 6 Backend Pipeline Workers + QEMU Smoke-Boot"
 
 if command -v jq >/dev/null 2>&1; then
     sandboxRoot="${tempDir}/sandboxRepo"
-    mkdir -p "${sandboxRoot}/presets/public" "${sandboxRoot}/sh"
+    mkdir -p "${sandboxRoot}/presets/public" "${sandboxRoot}/sh" "${sandboxRoot}/.cache/sources"
     cp -r "${repoRoot}/presets/public/"* "${sandboxRoot}/presets/public/"
     cp -r "${repoRoot}/sh/"* "${sandboxRoot}/sh/"
 
@@ -269,9 +271,18 @@ if command -v jq >/dev/null 2>&1; then
         '.target.buildDir = $bdir | .ide.workspaceDir = $idir | .meta.isPublic = false' \
         "${sandboxRoot}/presets/public/defaultAarch64.json" > "${sandboxRoot}/presets/customActive.json"
 
+    # Stage a mock cached kernel tarball to verify offline extraction & build in 00FetchSources/06BuildImage
+    mockTarStage="${tempDir}/mockKernelPkg/linux-6.6.63"
+    mkdir -p "${mockTarStage}"
+    printf "all defconfig:\n\t@true\n" > "${mockTarStage}/Makefile"
+    tar -cJf "${sandboxRoot}/.cache/sources/linux-6.6.63.tar.xz" -C "${tempDir}/mockKernelPkg" "linux-6.6.63"
+
     taskOut="${tempDir}/tasks.out"
     if (
         export rootCraftDir="${sandboxRoot}"
+        export ROOTCRAFT_QEMU_SMOKE_TIMEOUT=2
+        bash "${sandboxRoot}/sh/tasks/00FetchSources.sh" --dry-run &&
+        bash "${sandboxRoot}/sh/tasks/00FetchSources.sh" &&
         bash "${sandboxRoot}/sh/tasks/01ApplyImage.sh" &&
         bash "${sandboxRoot}/sh/tasks/01bMenuconfig.sh" </dev/null &&
         bash "${sandboxRoot}/sh/tasks/02GenSsl.sh" &&
@@ -279,14 +290,15 @@ if command -v jq >/dev/null 2>&1; then
         bash "${sandboxRoot}/sh/tasks/04ApplyServices.sh" &&
         bash "${sandboxRoot}/sh/tasks/05GenIde.sh" &&
         bash "${sandboxRoot}/sh/tasks/06BuildImage.sh" &&
-        bash "${sandboxRoot}/sh/tasks/07RunQemu.sh"
+        bash "${sandboxRoot}/sh/tasks/07RunQemu.sh" --smoke-test
     ) >"${taskOut}" 2>&1; then
-        passTest "All Step 5 task scripts (01..07) executed without errors"
+        passTest "All Step 5 & 6 task scripts (00..07 + QEMU smoke-boot) executed cleanly"
     else
-        failTest "Step 5 task pipeline failed" "$(tail -n 10 "${taskOut}" | tr '\n' ' ')"
+        failTest "Step 5/6 task pipeline failed" "$(tail -n 12 "${taskOut}" | tr '\n' ' ')"
     fi
 
     expectedArtifacts=(
+        "${testBuildDir}/linux/Makefile"
         "${testBuildDir}/generated/rootcraftKernel.fragment"
         "${testBuildDir}/generated/rootcraftBuildroot.fragment"
         "${testBuildDir}/generated/rootcraftServices.fragment"
@@ -314,12 +326,12 @@ if command -v jq >/dev/null 2>&1; then
     done
 
     if [ "${#missingArtifacts[@]}" -eq 0 ]; then
-        passTest "All 17 Step 5 generated build, PKI, overlay, IDE & QEMU artifacts verified"
+        passTest "All 18 Step 5 & 6 generated source, PKI, overlay, IDE & QEMU artifacts verified"
     else
-        failTest "Missing expected Step 5 artifacts" "${missingArtifacts[*]}"
+        failTest "Missing expected Step 5/6 artifacts" "${missingArtifacts[*]}"
     fi
 else
-    skipTest "Step 5 worker script test skipped" "jq not installed"
+    skipTest "Step 5/6 worker script test skipped" "jq not installed"
 fi
 
 # =============================================================================

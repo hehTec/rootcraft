@@ -35,24 +35,26 @@ detectTuiEngine() {
 }
 
 calcTuiBoxDimensions() {
-    local maxH="${1:-24}"
-    local minH="${2:-18}"
+    local maxH="${1:-22}"
+    local minH="${2:-14}"
     local termLines termCols boxHeight boxWidth listHeight
-    termLines=$(tput lines 2>/dev/null || echo 24)
-    termCols=$(tput cols 2>/dev/null || echo 112)
+    termLines=$(tput lines </dev/tty 2>/dev/null || echo 24)
+    termCols=$(tput cols </dev/tty 2>/dev/null || echo 100)
 
-    boxHeight=$(( termLines - 2 ))
+    boxHeight=$(( termLines - 3 ))
     [[ "${boxHeight}" -gt "${maxH}" ]] && boxHeight="${maxH}"
     [[ "${boxHeight}" -lt "${minH}" ]] && boxHeight="${minH}"
+    [[ "${boxHeight}" -ge "${termLines}" ]] && boxHeight=$(( termLines - 1 ))
 
     boxWidth=$(( termCols - 6 ))
     [[ "${boxWidth}" -gt 112 ]] && boxWidth=112
-    [[ "${boxWidth}" -lt 76 ]] && boxWidth=76
+    [[ "${boxWidth}" -lt 68 ]] && boxWidth=68
+    [[ "${boxWidth}" -ge "${termCols}" ]] && boxWidth=$(( termCols - 2 ))
 
     listHeight=$(( boxHeight - 8 ))
-    [[ "${listHeight}" -lt 8 ]] && listHeight=8
+    [[ "${listHeight}" -lt 5 ]] && listHeight=5
 
-    printf "%d %d %d" "${boxHeight}" "${boxWidth}" "${listHeight}"
+    printf "%d %d %d\n" "${boxHeight}" "${boxWidth}" "${listHeight}"
 }
 
 renderMainMenuView() {
@@ -82,8 +84,8 @@ renderMainMenuView() {
     local statusBanner="Active: ${presetName} | Arch: ${targetArch} | Lang: ${activeLang}"
 
     if [[ -n "${tuiEngine}" ]]; then
-        local boxHeight boxWidth listHeight
-        read -r boxHeight boxWidth listHeight < <(calcTuiBoxDimensions 24 19)
+        local boxHeight=22 boxWidth=100 listHeight=14
+        read -r boxHeight boxWidth listHeight < <(calcTuiBoxDimensions 22 15) || true
 
         local choice=""
         local exitCode=0
@@ -92,7 +94,6 @@ renderMainMenuView() {
             set +e
             choice=$(dialog --colors \
                 --ok-label "Select" \
-                --help-button --help-label "< Back" \
                 --extra-button --extra-label "Next >" \
                 --cancel-label "Quit" \
                 --title "${appTitle}" \
@@ -109,13 +110,13 @@ renderMainMenuView() {
                 "S" "${tSaveConfig}" \
                 "E" "${tCheckEnv} (scripts/checkEnv.sh)" \
                 "L" "${tLang} (${activeLang})" \
-                3>&1 1>&2 2>&3)
+                "<" "< Back (${prevStepLabel})" \
+                ">" "Next > (${nextStepLabel})" \
+                3>&1 1>&2 2>&3 </dev/tty)
             exitCode=$?
             set -e
 
-            if [[ "${exitCode}" -eq 2 ]]; then
-                printf "<"
-            elif [[ "${exitCode}" -eq 3 ]]; then
+            if [[ "${exitCode}" -eq 3 ]]; then
                 printf ">"
             elif [[ "${exitCode}" -ne 0 ]]; then
                 printf "Q"
@@ -143,7 +144,7 @@ renderMainMenuView() {
                 "L" "${tLang} (${activeLang})" \
                 "<" "< Back (${prevStepLabel})" \
                 ">" "Next > (${nextStepLabel})" \
-                3>&1 1>&2 2>&3)
+                3>&1 1>&2 2>&3 </dev/tty)
             exitCode=$?
             set -e
 
@@ -172,7 +173,7 @@ renderMainMenuView() {
         printf "  ${cBlue}[E]${cReset} %s\n" "${tCheckEnv}" >&2
         printf "  ${cBlue}[L]${cReset} %s (%s)\n" "${tLang}" "${activeLang}" >&2
         printf "  ${cDim}--------------------------------------------------------------------------${cReset}\n" >&2
-        printf "  ${cGreen}[<]${cReset} < Back (%s)   ${cGreen}[>]${cReset} Next > (%s)   ${cYellow}[Q]${cReset} Quit\n" "${prevStepLabel}" "${nextStepLabel}" >&2
+        printf "  ${cGreen}[<]${cReset} < Back (${prevStepLabel})   ${cGreen}[>]${cReset} Next > (${nextStepLabel})   ${cYellow}[Q]${cReset} Quit\n" >&2
         printf "${cCyan}+----------------------------------------------------------------------------+${cReset}\n" >&2
         printf "${cBold}Select option:${cReset} " >&2
         local asciiChoice=""
@@ -190,7 +191,7 @@ renderMessageModal() {
     if [[ -n "${tuiEngine}" ]]; then
         local -a extraArgs=()
         [[ "${tuiEngine}" == "dialog" ]] && extraArgs+=("--colors")
-        "${tuiEngine}" "${extraArgs[@]}" --title "${title}" --msgbox "${message}" 12 86 3>&1 1>&2 2>&3 || true
+        "${tuiEngine}" "${extraArgs[@]}" --title "${title}" --msgbox "${message}" 12 86 3>&1 1>&2 2>&3 </dev/tty || true
     else
         initAnsiColors
         printf "\n${cCyan}[%s]${cReset} %s\n" "${title}" "${message}" >&2
@@ -209,7 +210,7 @@ renderConfirmModal() {
         local -a extraArgs=()
         [[ "${tuiEngine}" == "dialog" ]] && extraArgs+=("--colors")
         set +e
-        "${tuiEngine}" "${extraArgs[@]}" --title "${title}" --yesno "${question}" 11 86 3>&1 1>&2 2>&3
+        "${tuiEngine}" "${extraArgs[@]}" --title "${title}" --yesno "${question}" 11 86 3>&1 1>&2 2>&3 </dev/tty
         local rc=$?
         set -e
         return "${rc}"
@@ -229,18 +230,18 @@ renderTextModal() {
     tuiEngine=$(detectTuiEngine)
 
     if [[ -n "${tuiEngine}" ]]; then
-        local boxHeight boxWidth _listHeight
-        read -r boxHeight boxWidth _listHeight < <(calcTuiBoxDimensions 24 16)
+        local boxHeight=22 boxWidth=100 _listHeight=14
+        read -r boxHeight boxWidth _listHeight < <(calcTuiBoxDimensions 22 14) || true
 
         local tmpFile
         tmpFile=$(mktemp)
 
         if [[ "${tuiEngine}" == "dialog" ]]; then
             printf "%s\n" "${bodyText}" | ansiToDialogColors > "${tmpFile}"
-            dialog --colors --title "${title}" --textbox "${tmpFile}" "${boxHeight}" "${boxWidth}" 3>&1 1>&2 2>&3 || true
+            dialog --colors --title "${title}" --textbox "${tmpFile}" "${boxHeight}" "${boxWidth}" 3>&1 1>&2 2>&3 </dev/tty || true
         else
             printf "%s\n" "${bodyText}" | stripAnsiColors > "${tmpFile}"
-            whiptail --title "${title}" --scrolltext --textbox "${tmpFile}" "${boxHeight}" "${boxWidth}" 3>&1 1>&2 2>&3 || true
+            whiptail --title "${title}" --scrolltext --textbox "${tmpFile}" "${boxHeight}" "${boxWidth}" 3>&1 1>&2 2>&3 </dev/tty || true
         fi
         rm -f "${tmpFile}"
     else
@@ -277,7 +278,7 @@ renderPresetSelectorView() {
         selectedIdx=$("${tuiEngine}" --title "${title}" \
             --menu "Select a board preset:" 16 84 8 \
             "${menuItems[@]}" \
-            3>&1 1>&2 2>&3)
+            3>&1 1>&2 2>&3 </dev/tty)
         local rc=$?
         set -e
 
@@ -323,7 +324,7 @@ renderLanguageSelectorView() {
         chosen=$("${tuiEngine}" --title "${title}" \
             --menu "Select UI language:" 14 72 5 \
             "${menuItems[@]}" \
-            3>&1 1>&2 2>&3)
+            3>&1 1>&2 2>&3 </dev/tty)
         local rc=$?
         set -e
 

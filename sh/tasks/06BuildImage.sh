@@ -26,16 +26,23 @@ mapKernelArch() {
 main() {
     initTaskWorkspace
 
-    local arch defconfig imageName buildJobs workspaceDirRaw projectName localPath
+    local arch defconfig imageName buildJobs workspaceDirRaw projectName sourceType localPath
     arch=$(jsonGet "target.arch" "aarch64")
     defconfig=$(jsonGet "target.defconfig" "qemu_aarch64_virt_defconfig")
     imageName=$(jsonGet "target.imageName" "rootcraft-${arch}.img")
     buildJobs=$(jsonGet "target.buildJobs" "1")
     workspaceDirRaw=$(jsonGet "ide.workspaceDir" "build/eclipse-${arch}")
     projectName=$(jsonGet "ide.projectName" "rootcraft-${arch}-app")
+    sourceType=$(jsonGet "kernel.sourceType" "tarball")
     localPath=$(jsonGet "kernel.localPath" "")
 
     taskLogStep "Task 06: Executing Full Build Pipeline (Jobs: -j${buildJobs})"
+
+    if [[ "${sourceType}" == "local" && -n "${localPath}" ]]; then
+        bash "${scriptDir}/00FetchSources.sh"
+    elif [[ "${ROOTCRAFT_AUTO_FETCH:-0}" == "1" ]]; then
+        bash "${scriptDir}/00FetchSources.sh"
+    fi
 
     bash "${scriptDir}/01ApplyImage.sh"
     bash "${scriptDir}/02GenSsl.sh"
@@ -102,7 +109,7 @@ main() {
         tar -czf "${overlayArchive}" -C "${absOverlayDir}" .
         taskLogWarn "No Buildroot (${buildrootDir}) or Linux (${linuxDir}) source tree present yet."
         taskLogOk "Packaged complete rootfs overlay archive: ${overlayArchive}"
-        taskLogInfo "Clone Buildroot into '${buildrootDir}' (or Linux kernel into '${linuxDir}') and re-run Task 06 to compile the full bootable image."
+        taskLogInfo "Run 'ROOTCRAFT_AUTO_FETCH=1 ./sh/tasks/06BuildImage.sh' to download & build kernel sources automatically."
     fi
 }
 

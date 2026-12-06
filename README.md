@@ -83,8 +83,9 @@ rootcraft/
 │   │   └── mainController.sh
 │   ├── utility/
 │   │   └── ansiColor.sh         # Shared ANSI & dialog/whiptail color palette
-│   └── tasks/                   # Step 5 Backend Pipeline Workers
+│   └── tasks/                   # Step 5 & 6 Backend Pipeline Workers
 │       ├── taskCommon.sh
+│       ├── 00FetchSources.sh
 │       ├── 01ApplyImage.sh
 │       ├── 01bMenuconfig.sh
 │       ├── 02GenSsl.sh
@@ -142,7 +143,7 @@ chmod +x scripts/checkEnv.sh
 - [x] **Step 3:** Render Tab 1 (`Target & Image`) fields with `buildDir` folder picker and verify saving to `presets/customActive.json`.
 - [x] **Step 4:** Render all remaining 6 configuration tabs symmetrically across Python GUI and Shell TUI/CLI with live `i18n` bindings.
 - [x] **Step 5:** Implement backend worker scripts (`sh/tasks/01ApplyImage.sh` through `07RunQemu.sh`) with end-to-end artifact verification.
-- [ ] **Step 6:** Automated Buildroot / Linux kernel source fetching (`git` / `tarball` / `local`) and live QEMU headless smoke-boot test.
+- [x] **Step 6:** Automated Linux kernel source fetching & caching (`sh/tasks/00FetchSources.sh`) and headless QEMU smoke-boot verification (`07RunQemu.sh --smoke-test`).
 
 ---
 
