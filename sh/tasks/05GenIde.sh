@@ -32,6 +32,35 @@ mapCppStandardDigits() {
     esac
 }
 
+resetStaleCmakeCache() {
+    local buildOutDir="$1"
+    local expectedSrcDir="$2"
+    local expectedGenerator="$3"
+    local expectedToolchain="$4"
+
+    local cacheFile="${buildOutDir}/CMakeCache.txt"
+    [[ ! -f "${cacheFile}" ]] && return 0
+
+    local cachedSrc cachedGen cachedTc reason=""
+    cachedSrc=$(grep -m1 '^CMAKE_HOME_DIRECTORY:INTERNAL=' "${cacheFile}" | cut -d= -f2- || true)
+    cachedGen=$(grep -m1 '^CMAKE_GENERATOR:INTERNAL=' "${cacheFile}" | cut -d= -f2- || true)
+    cachedTc=$(grep -m1 '^CMAKE_TOOLCHAIN_FILE:FILEPATH=' "${cacheFile}" | cut -d= -f2- || true)
+
+    if [[ -n "${cachedSrc}" && "${cachedSrc}" != "${expectedSrcDir}" ]]; then
+        reason="source directory changed (${cachedSrc} -> ${expectedSrcDir})"
+    elif [[ -n "${cachedGen}" && "${cachedGen}" != "${expectedGenerator}" ]]; then
+        reason="CMake generator changed (${cachedGen} -> ${expectedGenerator})"
+    elif [[ "${cachedTc}" != "${expectedToolchain}" ]]; then
+        reason="toolchain file changed (${cachedTc:-none} -> ${expectedToolchain:-none})"
+    fi
+
+    if [[ -n "${reason}" ]]; then
+        taskLogWarn "Resetting stale CMake build cache (${reason})..."
+        rm -rf "${buildOutDir}"
+        mkdir -p "${buildOutDir}"
+    fi
+}
+
 main() {
     initTaskWorkspace
 
@@ -104,6 +133,7 @@ EOF
     local cmakeProc
     cmakeProc=$(mapCmakeProcessor "${arch}")
     local toolchainFile="${absIdeDir}/toolchain.cmake"
+    local activeToolchainFile=""
 
     if [[ -n "${toolchainPrefix}" ]]; then
         cat > "${toolchainFile}" <<EOF
@@ -135,13 +165,22 @@ EOF
 
     if [[ -n "${toolchainPrefix}" ]]; then
         if command -v "${toolchainPrefix}g++" >/dev/null 2>&1; then
+            activeToolchainFile="${toolchainFile}"
             cmakeArgs+=("-DCMAKE_TOOLCHAIN_FILE=${toolchainFile}")
         else
             taskLogWarn "Cross-compiler '${toolchainPrefix}g++' not found in PATH; configuring CMake without cross-toolchain."
         fi
     fi
 
-    cmake "${cmakeArgs[@]}"
+    resetStaleCmakeCache "${buildOutDir}" "${absIdeDir}" "${generator}" "${activeToolchainFile}"
+
+    if ! cmake "${cmakeArgs[@]}"; then
+        taskLogWarn "CMake configure failed; recreating clean build directory and retrying..."
+        rm -rf "${buildOutDir}"
+        mkdir -p "${buildOutDir}"
+        cmake "${cmakeArgs[@]}"
+    fi
+
     taskLogOk "Eclipse CDT4 project generated in ${buildOutDir}"
 }
 

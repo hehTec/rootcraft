@@ -47,7 +47,10 @@
   },
   "security": {
     "generateLocalCa": true,
+    "orgName": "RootCraft Local Organization",
+    "deviceName": "rootcraft-x86",
     "caCn": "RootCraft Local Root CA",
+    "caBasicConstraints": "CA:TRUE,pathlen:0",
     "certSanDns": "rootcraft-x86.local,localhost",
     "certSanIp": "127.0.0.1,192.168.4.1",
     "certDays": 825
@@ -58,6 +61,7 @@
     "wifiCountry": "DE",
     "enableDropbear": true,
     "sshPort": 22,
+    "rootPassword": "",
     "authorizedKeysPath": "~/.ssh/id_ed25519.pub",
     "motdLogoPng": ""
   },

@@ -67,7 +67,10 @@ DEFAULT_CONFIG_TEMPLATE: Dict[str, Any] = {
     },
     "security": {
         "generateLocalCa": True,
+        "orgName": "RootCraft Local Organization",
+        "deviceName": "rootcraft-arm64",
         "caCn": "RootCraft Local Root CA",
+        "caBasicConstraints": "CA:TRUE,pathlen:0",
         "certSanDns": "rootcraft-arm64.local,localhost",
         "certSanIp": "127.0.0.1,192.168.4.1",
         "certDays": 825,
@@ -78,6 +81,7 @@ DEFAULT_CONFIG_TEMPLATE: Dict[str, Any] = {
         "wifiCountry": "DE",
         "enableDropbear": True,
         "sshPort": 22,
+        "rootPassword": "",
         "authorizedKeysPath": "~/.ssh/id_ed25519.pub",
         "motdLogoPng": "",
     },
@@ -105,6 +109,7 @@ DEFAULT_CONFIG_TEMPLATE: Dict[str, Any] = {
         "extraArgs": "-nographic",
     },
 }
+
 
 class ConfigModel:
     """Manages RootCraft 7-tab JSON presets and active configuration state."""
@@ -231,8 +236,8 @@ class ConfigModel:
             errors.append(f"Unsupported kernel.sourceType '{sourceType}'.")
 
         certDays = self.getValue("security.certDays", 0)
-        if not isinstance(certDays, int) or certDays < 1:
-            errors.append("security.certDays must be an integer >= 1.")
+        if not isinstance(certDays, int) or certDays < 0:
+            errors.append("security.certDays must be an integer >= 0 (0 = max/open-ended).")
 
         sshPort = self.getValue("network.sshPort", 0)
         if not isinstance(sshPort, int) or not (1 <= sshPort <= 65535):

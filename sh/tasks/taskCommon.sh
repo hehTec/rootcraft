@@ -36,23 +36,39 @@ taskLogError() {
 
 resolveProjectPath() {
     local rawPath="$1"
-    if [[ "${rawPath}" == /* ]]; then
-        printf "%s" "${rawPath}"
-    else
-        printf "%s/%s" "${rootCraftDir}" "${rawPath#./}"
+    local cleanPath="${rawPath#./}"
+
+    if [[ "${cleanPath}" == /* ]]; then
+        printf "%s" "${cleanPath}"
+        return 0
     fi
+
+    if [[ -n "${absBuildRoot:-}" && "${cleanPath}" == build/* ]]; then
+        printf "%s/%s" "${absBuildRoot}" "${cleanPath#build/}"
+        return 0
+    fi
+
+    printf "%s/%s" "${rootCraftDir}" "${cleanPath}"
 }
 
 initTaskWorkspace() {
     ensureActiveConfig || return 1
     validateActiveConfig || return 1
 
-    local relBuildDir
-    relBuildDir=$(jsonGet "target.buildDir" "build/aarch64")
-    absBuildDir=$(resolveProjectPath "${relBuildDir}")
+    local rawBuildDir
+    rawBuildDir=$(jsonGet "target.buildDir" "build/aarch64")
+    if [[ "${rawBuildDir}" == /* ]]; then
+        absBuildDir="${rawBuildDir%/}"
+        absBuildRoot="$(dirname "${absBuildDir}")"
+    else
+        absBuildRoot="${rootCraftDir}/build"
+        absBuildDir="${rootCraftDir}/${rawBuildDir#./}"
+        absBuildDir="${absBuildDir%/}"
+    fi
+
     absOverlayDir="${absBuildDir}/rootfsOverlay"
     absConfigOutDir="${absBuildDir}/generated"
 
     mkdir -p "${absBuildDir}" "${absOverlayDir}" "${absConfigOutDir}"
-    export absBuildDir absOverlayDir absConfigOutDir
+    export absBuildRoot absBuildDir absOverlayDir absConfigOutDir
 }

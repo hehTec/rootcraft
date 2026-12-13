@@ -24,14 +24,16 @@ mapKernelArch() {
 }
 
 main() {
+    unset BR2_EXTERNAL
     initTaskWorkspace
 
     if [[ ! -f "${absConfigOutDir}/rootcraftKernel.fragment" ]]; then
         bash "${scriptDir}/01ApplyImage.sh"
     fi
 
-    local arch kArch localPath kernelFrag
+    local arch defconfig kArch localPath kernelFrag
     arch=$(jsonGet "target.arch" "aarch64")
+    defconfig=$(jsonGet "target.defconfig" "qemu_aarch64_virt_defconfig")
     kArch=$(mapKernelArch "${arch}")
     localPath=$(jsonGet "kernel.localPath" "")
     kernelFrag="${absConfigOutDir}/rootcraftKernel.fragment"
@@ -50,12 +52,25 @@ main() {
     fi
 
     if [[ -f "${buildrootDir}/Makefile" ]]; then
+        local brOutDir="${absBuildDir}/brOut"
+        mkdir -p "${brOutDir}"
         taskLogInfo "Detected Buildroot tree at ${buildrootDir}"
+
+        if [[ ! -f "${brOutDir}/.config" ]]; then
+            taskLogInfo "Initializing Buildroot output config (${defconfig})..."
+            make -C "${buildrootDir}" O="${brOutDir}" "${defconfig}"
+            if [[ -f "${linuxDir}/Makefile" ]]; then
+                printf "LINUX_OVERRIDE_SRCDIR = %s\n" "${linuxDir}" > "${brOutDir}/local.mk"
+            fi
+            cat "${absConfigOutDir}/rootcraftBuildroot.fragment" >> "${brOutDir}/.config"
+            make -C "${buildrootDir}" O="${brOutDir}" olddefconfig
+        fi
+
         if [[ ! -t 0 ]]; then
             taskLogWarn "Non-interactive terminal detected; skipping interactive TUI menuconfig."
             exit 0
         fi
-        make -C "${buildrootDir}" O="${absBuildDir}/brOut" linux-menuconfig
+        make -C "${buildrootDir}" O="${brOutDir}" linux-menuconfig
         taskLogOk "Buildroot linux-menuconfig completed."
     elif [[ -f "${linuxDir}/Makefile" ]]; then
         taskLogInfo "Detected Linux kernel source tree at ${linuxDir}"

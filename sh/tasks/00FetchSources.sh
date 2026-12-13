@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# RootCraft — Task 00: Fetch & Cache Linux Kernel Sources (Tarball / Git / Local)
+# RootCraft — Task 00: Fetch & Cache Buildroot + Linux Kernel Sources
 # Copyright (c) 2026 Heh Tec UG (haftungsbeschränkt)
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # ==============================================================================
@@ -24,18 +24,20 @@ resolveKernelTarballUrl() {
     local baseUrl="$1"
     local version="$2"
 
-    # Strip trailing slash
     baseUrl="${baseUrl%/}"
 
-    # If user already provided a full archive URL (.tar.xz / .tar.gz / .tgz), use it directly
     if [[ "${baseUrl}" =~ \.(tar\.xz|tar\.gz|tgz|tar\.bz2)$ ]]; then
         printf "%s" "${baseUrl}"
         return 0
     fi
 
-    # Normalize https://kernel.org -> https://kernel.org
     if [[ "${baseUrl}" == "https://kernel.org" || "${baseUrl}" == "http://kernel.org" || "${baseUrl}" == "https://kernel.org" ]]; then
         baseUrl="https://kernel.org"
+    fi
+
+    if [[ -z "${version}" ]]; then
+        taskLogError "kernel.branchOrTag (version) is required when kernel.sourceUrl is a base mirror URL."
+        return 1
     fi
 
     local majorVer="${version%%.*}"
@@ -57,6 +59,45 @@ downloadFileWithTool() {
         return 1
     fi
     mv -f "${tmpPart}" "${destFile}"
+}
+
+fetchBuildrootSource() {
+    local brVersion="$1"
+    local brDestDir="$2"
+
+    local gitlabRepo="https://gitlab.com/buildroot.org/buildroot.git"
+    local githubRepo="https://github.com/buildroot/buildroot.git"
+
+    taskLogInfo "Buildroot Git Repo:   $gitlabRepo (tag/branch: $brVersion)"
+    taskLogInfo "Buildroot Target Dir: $brDestDir"
+
+    if [[ "$dryRun" -eq 1 ]]; then
+        taskLogOk "Dry-run verified Buildroot Git resolution ($gitlabRepo @ $brVersion)"
+        return 0
+    fi
+
+    if [[ -d "$brDestDir/.git" && -f "$brDestDir/Makefile" ]]; then
+        taskLogInfo "Buildroot Git tree already present at $brDestDir"
+        return 0
+    fi
+
+    if [[ -f "$brDestDir/Makefile" ]]; then
+        taskLogInfo "Buildroot tree already extracted at $brDestDir"
+        return 0
+    fi
+
+    if ! command -v git >/dev/null 2>&1; then
+        taskLogError "'git' is not installed on host."
+        return 1
+    fi
+
+    mkdir -p "$(dirname "$brDestDir")"
+    taskLogInfo "Cloning shallow Buildroot repository (--depth 1 --branch $brVersion)..."
+    if ! git clone --depth 1 --branch "$brVersion" "$gitlabRepo" "$brDestDir"; then
+        taskLogWarn "Primary GitLab clone failed; trying GitHub mirror ($githubRepo)..."
+        git clone --depth 1 --branch "$brVersion" "$githubRepo" "$brDestDir"
+    fi
+    taskLogOk "Cloned Buildroot ($brVersion) into $brDestDir"
 }
 
 fetchTarballSource() {
@@ -105,15 +146,24 @@ fetchGitSource() {
     local branchOrTag="$2"
     local linuxDestDir="$3"
 
-    local gitUrl="${sourceUrl}"
-    if [[ "${gitUrl}" == "https://kernel.org" || "${gitUrl}" == "https://kernel.org" ]]; then
+    if [[ -z "${sourceUrl}" ]]; then
+        taskLogError "kernel.sourceUrl must not be empty when fetching via Git."
+        return 1
+    fi
+
+    local gitUrl="${sourceUrl%/}"
+    if [[ "${gitUrl}" == "https://kernel.org" || "${gitUrl}" == "http://kernel.org" || "${gitUrl}" == "https://kernel.org" ]]; then
         gitUrl="https://kernel.org"
     fi
 
-    taskLogInfo "Resolved Git Repo:    ${gitUrl} (branch/tag: ${branchOrTag})"
+    if [[ -n "${branchOrTag}" ]]; then
+        taskLogInfo "Resolved Git Repo:    ${gitUrl} (branch/tag: ${branchOrTag})"
+    else
+        taskLogInfo "Resolved Git Repo:    ${gitUrl} (default remote branch)"
+    fi
 
     if [[ "${dryRun}" -eq 1 ]]; then
-        taskLogOk "Dry-run verified Git source resolution (${gitUrl} @ ${branchOrTag})"
+        taskLogOk "Dry-run verified Git source resolution (${gitUrl})"
         return 0
     fi
 
@@ -124,13 +174,22 @@ fetchGitSource() {
 
     if [[ -d "${linuxDestDir}/.git" ]]; then
         taskLogInfo "Updating existing Git checkout at ${linuxDestDir}..."
-        git -C "${linuxDestDir}" fetch --depth 1 origin "${branchOrTag}"
+        if [[ -n "${branchOrTag}" ]]; then
+            git -C "${linuxDestDir}" fetch --depth 1 origin "${branchOrTag}"
+        else
+            git -C "${linuxDestDir}" fetch --depth 1 origin
+        fi
         git -C "${linuxDestDir}" checkout FETCH_HEAD
-        taskLogOk "Updated Git kernel checkout to ${branchOrTag}"
+        taskLogOk "Updated Git kernel checkout (${branchOrTag:-default branch})"
     else
         mkdir -p "$(dirname "${linuxDestDir}")"
-        taskLogInfo "Cloning shallow Linux repository (--depth 1)..."
-        git clone --depth 1 --branch "${branchOrTag}" "${gitUrl}" "${linuxDestDir}"
+        if [[ -n "${branchOrTag}" ]]; then
+            taskLogInfo "Cloning shallow Linux repository (--depth 1 --branch ${branchOrTag})..."
+            git clone --depth 1 --branch "${branchOrTag}" "${gitUrl}" "${linuxDestDir}"
+        else
+            taskLogInfo "Cloning shallow Linux repository (--depth 1, default branch)..."
+            git clone --depth 1 "${gitUrl}" "${linuxDestDir}"
+        fi
         taskLogOk "Cloned Linux kernel repository into ${linuxDestDir}"
     fi
 }
@@ -170,15 +229,25 @@ fetchLocalSource() {
 main() {
     initTaskWorkspace
 
-    local sourceType sourceUrl branchOrTag localPath
+    local sourceType sourceUrl branchOrTag localPath brVersion
     sourceType=$(jsonGet "kernel.sourceType" "tarball")
     sourceUrl=$(jsonGet "kernel.sourceUrl" "https://kernel.org")
-    branchOrTag=$(jsonGet "kernel.branchOrTag" "6.6.63")
+    branchOrTag=$(jsonGet "kernel.branchOrTag" "")
     localPath=$(jsonGet "kernel.localPath" "")
+    brVersion="${ROOTCRAFT_BUILDROOT_VERSION:-$(jsonGet "target.buildrootVersion" "2026.11")}"
+
+    if [[ "${sourceType}" != "local" && ( "${sourceUrl}" =~ \.git/?$ || "${sourceUrl}" == git@* || "${sourceUrl}" == ssh://* ) ]]; then
+        sourceType="git"
+    fi
 
     local linuxDestDir="${absBuildDir}/linux"
+    local brDestDir="${absBuildDir}/buildroot"
 
-    taskLogStep "Task 00: Fetching & Verifying Linux Kernel Sources (${sourceType})"
+    taskLogStep "Task 00: Fetching & Verifying Buildroot (${brVersion}) & Kernel Sources (${sourceType})"
+
+    if [[ "${ROOTCRAFT_SKIP_BUILDROOT:-0}" != "1" ]]; then
+        fetchBuildrootSource "${brVersion}" "${brDestDir}"
+    fi
 
     case "${sourceType}" in
         tarball) fetchTarballSource "${sourceUrl}" "${branchOrTag}" "${linuxDestDir}" ;;

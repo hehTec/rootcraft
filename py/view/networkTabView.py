@@ -37,6 +37,7 @@ class NetworkTabView:
         self.wifiCountryVar = tk.StringVar(value="DE")
         self.enableDropbearVar = tk.BooleanVar(value=True)
         self.sshPortVar = tk.StringVar(value="22")
+        self.rootPasswordVar = tk.StringVar(value="")
         self.authorizedKeysPathVar = tk.StringVar(value="~/.ssh/id_ed25519.pub")
         self.motdLogoPngVar = tk.StringVar(value="")
 
@@ -90,11 +91,18 @@ class NetworkTabView:
         )
         self.sshPortSpin.grid(row=5, column=1, sticky="w", pady=4)
 
+        self.rootPasswordLabel = ttk.Label(self.wifiGroup, text="")
+        self.rootPasswordLabel.grid(row=6, column=0, sticky="w", pady=4, padx=(0, 10))
+        self.rootPasswordEntry = ttk.Entry(
+            self.wifiGroup, textvariable=self.rootPasswordVar, show="*"
+        )
+        self.rootPasswordEntry.grid(row=6, column=1, sticky="ew", pady=4)
+
         self.authKeysLabel = ttk.Label(self.wifiGroup, text="")
-        self.authKeysLabel.grid(row=6, column=0, sticky="w", pady=4, padx=(0, 10))
+        self.authKeysLabel.grid(row=7, column=0, sticky="w", pady=4, padx=(0, 10))
 
         authRow = ttk.Frame(self.wifiGroup)
-        authRow.grid(row=6, column=1, sticky="ew", pady=4)
+        authRow.grid(row=7, column=1, sticky="ew", pady=4)
         authRow.columnconfigure(0, weight=1)
         self.authKeysEntry = ttk.Entry(authRow, textvariable=self.authorizedKeysPathVar)
         self.authKeysEntry.grid(row=0, column=0, sticky="ew")
@@ -106,10 +114,10 @@ class NetworkTabView:
         self.browseKeysBtn.grid(row=0, column=1, padx=(6, 0))
 
         self.motdLogoLabel = ttk.Label(self.wifiGroup, text="")
-        self.motdLogoLabel.grid(row=7, column=0, sticky="w", pady=4, padx=(0, 10))
+        self.motdLogoLabel.grid(row=8, column=0, sticky="w", pady=4, padx=(0, 10))
 
         motdRow = ttk.Frame(self.wifiGroup)
-        motdRow.grid(row=7, column=1, sticky="ew", pady=4)
+        motdRow.grid(row=8, column=1, sticky="ew", pady=4)
         motdRow.columnconfigure(0, weight=1)
         ttk.Entry(motdRow, textvariable=self.motdLogoPngVar).grid(
             row=0, column=0, sticky="ew"
@@ -120,10 +128,10 @@ class NetworkTabView:
             command=self._handleBrowseMotdPng,
         ).grid(row=0, column=1, padx=(6, 0))
 
-
     def _updateSshFieldStates(self) -> None:
         state = "normal" if self.enableDropbearVar.get() else "disabled"
         self.sshPortSpin.configure(state=state)
+        self.rootPasswordEntry.configure(state=state)
         self.authKeysEntry.configure(state=state)
         self.browseKeysBtn.configure(state=state)
 
@@ -162,6 +170,7 @@ class NetworkTabView:
         self.wifiCountryLabel.configure(text=f"{self.i18n.t('field.wifi_country')}:")
         self.enableDropbearCheck.configure(text=self.i18n.t("field.enable_dropbear"))
         self.sshPortLabel.configure(text=f"{self.i18n.t('field.ssh_port')}:")
+        self.rootPasswordLabel.configure(text=f"{self.i18n.t('field.root_password')}:")
         self.authKeysLabel.configure(text=f"{self.i18n.t('field.authorized_keys_path')}:")
         self.motdLogoLabel.configure(text=f"{self.i18n.t('field.motd_logo_png')}:")
 
@@ -173,6 +182,7 @@ class NetworkTabView:
         self.wifiCountryVar.set(str(net.get("wifiCountry", "DE")))
         self.enableDropbearVar.set(bool(net.get("enableDropbear", True)))
         self.sshPortVar.set(str(net.get("sshPort", 22)))
+        self.rootPasswordVar.set(str(net.get("rootPassword", "")))
         self.authorizedKeysPathVar.set(str(net.get("authorizedKeysPath", "")))
         self.motdLogoPngVar.set(str(net.get("motdLogoPng", "")))
         self._updateSshFieldStates()
@@ -191,6 +201,7 @@ class NetworkTabView:
             "network.wifiCountry": self.wifiCountryVar.get().strip().upper(),
             "network.enableDropbear": bool(self.enableDropbearVar.get()),
             "network.sshPort": parsedPort,
+            "network.rootPassword": self.rootPasswordVar.get(),
             "network.authorizedKeysPath": self.authorizedKeysPathVar.get().strip(),
             "network.motdLogoPng": self.motdLogoPngVar.get().strip(),
         }

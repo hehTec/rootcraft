@@ -5,6 +5,7 @@
 > Copyright (c) 2026 Heh Tec UG (haftungsbeschränkt) (`hehtec.de@gmail.com`)
 > Dual-Licensed under **AGPL-3.0-or-later OR Commercial**
 > Repository: `https://github.com`
+> Documentation & Tutorial: `docs/index.html` (GitHub Pages)
 
 ---
 
@@ -22,8 +23,8 @@
 * **7-Tab Symmetric Studio:**
   1. **Target & Image (`target`):** Architecture, Buildroot `defconfig`, `.dtb`, QEMU machine profile, hostname, build directory, output image name, and parallel `-j` jobs.
   2. **Kernel & Modules (`kernel`):** Git/tarball/local kernel source settings, extra bootargs, and 19 toggleable `CONFIG_*` subsystem/driver flags (PREEMPT_RT, cpusets, NO_HZ_FULL, I2C, SPI, GPIO chardev, PWM, SocketCAN, 1-Wire, nftables, WireGuard, 802.1Q VLAN, USB RNDIS, mac80211 Wi-Fi, SquashFS zstd, OverlayFS, ext4, F2FS, NFS).
-  3. **TLS & Root CA (`security`):** Automated local ECDSA P-256 Root CA and device SAN (`DNS` + `IP`) TLS certificate generation.
-  4. **Wi-Fi & SSH (`network`):** Fallback `hostapd` Wi-Fi AP credentials & regulatory domain, Dropbear SSH port & `authorized_keys` deployment, and PNG-to-ASCII `/etc/motd` branding.
+  3. **TLS & Root CA (`security`):** Automated local ECDSA P-256 Root CA (`orgName`, `caCn`, `caBasicConstraints`) and device SAN (`deviceName`, `DNS` + `IP`) TLS certificate generation.
+  4. **Wi-Fi & SSH (`network`):** Fallback `hostapd` Wi-Fi AP credentials & regulatory domain, Dropbear SSH port, `root` password, `authorized_keys` deployment, and PNG-to-ASCII `/etc/motd` branding.
   5. **Services & Watchdog (`services`):** Lighttpd TLS 1.3 (`:443`), Avahi mDNS (`.local`), Monit process watchdog, `nftables` packet filter, and `gdbserver` remote debugging.
   6. **Eclipse CDT4 IDE (`ide`):** Automated `CMakeLists.txt`, cross-compiler `toolchain.cmake`, and Eclipse CDT4 + Ninja project generation (`C++17`/`C++20`/`C++23`).
   7. **Build & QEMU (`build`):** QEMU CPU, SMP cores, RAM, host SSH/HTTPS port forwarding, and 8-stage pipeline execution.
@@ -43,6 +44,11 @@ rootcraft/
 ├── CONTRIBUTING.md
 ├── LICENSE
 ├── README.md
+├── docs/                        # GitHub Pages Tutorial (Raspberry Pi 3 B+ & RPi 4)
+│   ├── index.html
+│   ├── style.css
+│   ├── app.js
+│   └── assets/                  # UI & terminal screenshots across GUI, TUI, and CLI
 ├── i18n/                        # Symmetric UI localization dictionaries
 │   ├── de.json
 │   └── en.json
@@ -100,6 +106,7 @@ rootcraft/
 ├── rootcraft.py                 # Python GUI entry point
 └── rootcraft.sh                 # Standalone Shell TUI / CLI entry point
 ```
+
 ---
 
 ## Quickstart
@@ -128,10 +135,12 @@ chmod +x scripts/checkEnv.sh
   ./rootcraft.sh --cli    # Force colored plain-text CLI mode
   ```
 
-### 4. Run Automated Regression Verification
-```bash
-./scripts/testStep.sh
-```
+### 4. Step-by-Step Board Tutorial & Regression Suite
+* **Raspberry Pi 3 Model B+ & Raspberry Pi 4 Walkthrough:** Open `docs/index.html` (or view via GitHub Pages).
+* **Automated Regression Verification:**
+  ```bash
+  ./scripts/testStep.sh
+  ```
 
 ---
 
@@ -143,7 +152,8 @@ chmod +x scripts/checkEnv.sh
 - [x] **Step 3:** Render Tab 1 (`Target & Image`) fields with `buildDir` folder picker and verify saving to `presets/customActive.json`.
 - [x] **Step 4:** Render all remaining 6 configuration tabs symmetrically across Python GUI and Shell TUI/CLI with live `i18n` bindings.
 - [x] **Step 5:** Implement backend worker scripts (`sh/tasks/01ApplyImage.sh` through `07RunQemu.sh`) with end-to-end artifact verification.
-- [x] **Step 6:** Automated Linux kernel source fetching & caching (`sh/tasks/00FetchSources.sh`) and headless QEMU smoke-boot verification (`07RunQemu.sh --smoke-test`).
+- [x] **Step 6:** Automated Linux kernel source fetching & caching (`sh/tasks/00FetchSources.sh`) and QEMU emulation (`raspi3b` / `virt`) with interactive UART console, Dropbear SSH, and TLS 1.3 Lighttpd verification.
+- [x] **Step 7:** Static GitHub Pages tutorial (`docs/index.html`, `docs/style.css`, `docs/app.js`) covering Raspberry Pi 3 Model B+ & Raspberry Pi 4 workflows across GUI, TUI, and CLI.
 
 ---
 
@@ -158,6 +168,12 @@ chmod +x scripts/checkEnv.sh
 ## Acknowledgments & Transparency
 
 In the spirit of open-source transparency, all project scripts, boilerplate, repository scaffolding, and symmetric MVC modules in RootCraft were generated with the assistance of Google's AI assistant (LLM), and subsequently reviewed, adapted, and maintained by **Heh Tec UG (haftungsbeschränkt)**.
+
+---
+
+## Disclaimer & Authorized Use
+
+**RootCraft** is provided strictly for lawful embedded systems engineering, hardware prototyping, educational use, and authorized security testing. **Heh Tec UG (haftungsbeschränkt)** provides this software "AS IS" without warranty of any kind and expressly disclaims all responsibility and liability for any misuse, unauthorized access, unlawful deployment, hardware damage, data loss, or other harmful use resulting from the software or images built with it. Users are solely responsible for ensuring that their use of RootCraft complies with all applicable local, national, and international laws, export controls, and wireless regulatory requirements.
 
 ---
 

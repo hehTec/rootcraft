@@ -7,9 +7,11 @@
 
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import threading
+import time
 import tkinter as tk
 from pathlib import Path
 from typing import Any, List, Optional, Tuple
@@ -35,6 +37,7 @@ C_CYAN = "\033[96m"
 
 ANSI_STRIP_RE = re.compile(r"\x1b\[[0-9;]*[mK]")
 MISSING_PKG_RE = re.compile(r"\[(MISS|OPT)\]\s+(\S+)\s+->\s+pkg:\s+(.+)")
+INTERACTIVE_TERMINAL_STEPS = {"01bMenuconfig", "06BuildImage", "07RunQemu"}
 
 
 class MainController:
@@ -184,7 +187,99 @@ class MainController:
         )
         self.view.appendLog(f"{C_GREEN}[SAVE]{C_RESET} Configuration written to {savedPath}")
         return True
+    @staticmethod
+    def _buildTerminalCommand(shellCommand: str, windowTitle: str) -> Optional[List[str]]:
+        """Return argument vector to run shellCommand inside a focused desktop terminal."""
+        candidates: List[Tuple[str, List[str]]] = [
+            ("xfce4-terminal", ["--title", windowTitle, "-x", "bash", "-lc", shellCommand]),
+            ("gnome-terminal", ["--window", "--title", windowTitle, "--", "bash", "-lc", shellCommand]),
+            ("konsole", ["-p", f"tabtitle={windowTitle}", "-e", "bash", "-lc", shellCommand]),
+            ("mate-terminal", ["--window", "--title", windowTitle, "-x", "bash", "-lc", shellCommand]),
+            ("lxterminal", ["-t", windowTitle, "-e", "bash", "-lc", shellCommand]),
+            ("tilix", ["-t", windowTitle, "-e", "bash", "-lc", shellCommand]),
+            ("x-terminal-emulator", ["-T", windowTitle, "-e", "bash", "-lc", shellCommand]),
+            ("xterm", ["-T", windowTitle, "-e", "bash", "-lc", shellCommand]),
+        ]
+        for binaryName, args in candidates:
+            resolved = shutil.which(binaryName)
+            if resolved:
+                return [resolved, *args]
+        return None
 
+    def _focusTerminalWindow(self, windowTitle: str) -> None:
+        """Bring the terminal window to the foreground on X11/Wayland desktops."""
+        time.sleep(0.30)
+        if shutil.which("wmctrl"):
+            subprocess.run(["wmctrl", "-a", windowTitle], capture_output=True)
+        elif shutil.which("xdotool"):
+            res = subprocess.run(
+                ["xdotool", "search", "--name", windowTitle],
+                capture_output=True,
+                text=True,
+            )
+            winIds = [w.strip() for w in res.stdout.splitlines() if w.strip()]
+            if winIds:
+                subprocess.run(["xdotool", "windowactivate", "--sync", winIds[-1]], capture_output=True)
+            else:
+                self.root.after(0, self.root.lower)
+        else:
+            self.root.after(0, self.root.lower)
+
+    def _runPipelineStepInTerminal(self, stepId: str, taskScript: Path) -> None:
+        quotedRoot = shlex.quote(str(self.model.projectRoot))
+        quotedScript = shlex.quote(str(taskScript))
+        envPrefix = "ROOTCRAFT_AUTO_FETCH=1 " if stepId == "06BuildImage" else ""
+        windowTitle = f"RootCraft — {stepId}"
+
+        wrappedCmd = (
+            f"printf '\\033]0;{windowTitle}\\007'; "
+            f"cd {quotedRoot} && "
+            f"{envPrefix}bash {quotedScript}; "
+            f"exitCode=$?; "
+            f"echo ''; "
+            f"if [ $exitCode -eq 0 ]; then "
+            f"  printf '\\033[92m[OK] {stepId} finished successfully.\\033[0m\\n'; "
+            f"else "
+            f"  printf '\\033[91m[FAIL] {stepId} exited with code %s.\\033[0m\\n' \"$exitCode\"; "
+            f"fi; "
+            f"read -r -p 'Press Enter to close this terminal...'"
+        )
+
+        termCmd = self._buildTerminalCommand(wrappedCmd, windowTitle)
+        if not termCmd:
+            self.view.appendLog(
+                f"{C_RED}[ERROR]{C_RESET} No desktop terminal emulator found (install xterm or xfce4-terminal), "
+                f"or run manually: {C_YELLOW}{envPrefix}bash sh/tasks/{stepId}.sh{C_RESET}"
+            )
+            self.view.setStatus(f"No terminal emulator found for {stepId}")
+            return
+
+        self.view.setStatus(f"Opened external terminal for: {stepId} ...")
+        self.view.appendLog(
+            f"\n{C_CYAN}[TERMINAL]{C_RESET} Launched interactive terminal for {C_BOLD}sh/tasks/{stepId}.sh{C_RESET}"
+        )
+
+        def monitorTerminal() -> None:
+            threading.Thread(
+                target=self._focusTerminalWindow,
+                args=(windowTitle,),
+                daemon=True,
+            ).start()
+            proc = subprocess.run(termCmd, cwd=str(self.model.projectRoot))
+
+            def onTerminalClosed() -> None:
+                if proc.returncode == 0:
+                    self.view.appendLog(f"{C_GREEN}[OK]{C_RESET} Interactive terminal session for '{stepId}' closed.")
+                    self.view.setStatus(f"Terminal session closed: {stepId}")
+                else:
+                    self.view.appendLog(
+                        f"{C_YELLOW}[INFO]{C_RESET} Terminal process for '{stepId}' exited (code {proc.returncode})."
+                    )
+                    self.view.setStatus(f"Terminal closed: {stepId}")
+
+            self.root.after(0, onTerminalClosed)
+
+        threading.Thread(target=monitorTerminal, daemon=True).start()
     def handleRunPipelineStep(self, stepId: str) -> None:
         if not self.handleSaveConfig():
             return
@@ -196,6 +291,10 @@ class MainController:
                 f"Active configuration validated and saved."
             )
             self.view.setStatus(f"Pipeline step {stepId} ready (Step 5 worker pending)")
+            return
+
+        if stepId in INTERACTIVE_TERMINAL_STEPS:
+            self._runPipelineStepInTerminal(stepId, taskScript)
             return
 
         self.view.setStatus(f"Running pipeline step: {stepId} ...")
