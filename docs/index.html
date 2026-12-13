@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RootCraft Tutorial — Raspberry Pi 3 B+ &amp; Raspberry Pi 4 Embedded Linux Studio</title>
+  <meta name="description" content="Step-by-step guide to building custom embedded Linux images, kernels, TLS PKI, fallback Wi-Fi, and Eclipse CDT4 projects for Raspberry Pi 3 Model B+ and Raspberry Pi 4 using RootCraft." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#top" class="brand-title">
+        RootCraft <span class="brand-badge">v1.0.0 Tutorial</span>
+      </a>
+      <nav class="nav-links" aria-label="Tutorial Sections">
+        <a href="#main-window">Main Window</a>
+        <a href="#check-env">Check Env</a>
+        <a href="#hardware-matrix">RPi 3 vs 4</a>
+        <a href="#step-1">1. Target</a>
+        <a href="#step-2">2. Kernel</a>
+        <a href="#step-3">3. TLS &amp; CA</a>
+        <a href="#step-4">4. Wi-Fi &amp; SSH</a>
+        <a href="#step-5">5. Services</a>
+        <a href="#step-6">6. IDE</a>
+        <a href="#step-7">7. Build &amp; QEMU</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="container">
+
+    <!-- Hero Section -->
+    <section class="hero">
+      <h1>Building Embedded Linux for Raspberry Pi 3 B+ &amp; Raspberry Pi 4</h1>
+      <p>
+        A complete walkthrough of <strong>RootCraft</strong> across all three synchronized interfaces—<strong>Python Tkinter GUI</strong> (<code>rootcraft.py</code>), <strong>ASCII Dialog TUI</strong> (<code>rootcraft.sh</code>), and <strong>Colored ANSI CLI</strong> (<code>./rootcraft.sh --cli</code>)—from dependency validation to QEMU emulation, SSH/HTTPS verification, and SD card deployment.
+      </p>
+      <div class="hero-meta">
+        <span class="pill">Target SoCs: BCM2837B0 &amp; BCM2711</span>
+        <span class="pill">Architecture: aarch64 (ARM64)</span>
+        <span class="pill">Active Config: presets/customActive.json</span>
+        <span class="pill">License: AGPL-3.0-or-later OR Commercial</span>
+      </div>
+    </section>
+
+    <!-- Main Window & Toolbar Guide -->
+    <section id="main-window" class="card">
+      <h2>Main Window, Toolbar &amp; Wizard Navigation</h2>
+      <p>
+        Every interface reads and writes the exact same JSON schema in <code>presets/customActive.json</code>. Across the top toolbar, bottom wizard bar (<code>&lt; Back</code> / <code>Next &gt;</code>), and live <strong>Studio Log Console</strong>, all seven tabs stay 100% synchronized.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>UI Control / Button</th>
+              <th>Location</th>
+              <th>What It Does</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Board Preset</strong> + <strong>Load Preset</strong></td>
+              <td>Top Toolbar</td>
+              <td>Selects a version-controlled baseline (such as <code>defaultAarch64</code> or <code>defaultX86_64</code>) from <code>presets/public/</code> and loads it into all 7 tabs.</td>
+            </tr>
+            <tr>
+              <td><strong>Save Config</strong></td>
+              <td>Top Toolbar</td>
+              <td>Validates all fields across Tabs 1–7, writes formatted JSON to <code>presets/customActive.json</code>, and updates the status bar to <code>Configuration saved</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Check Env</strong></td>
+              <td>Top Toolbar</td>
+              <td>Audits required Debian host packages and opens the interactive <strong>Dependency Installer</strong> modal if any required tools are missing.</td>
+            </tr>
+            <tr>
+              <td><strong>Language</strong></td>
+              <td>Top Toolbar</td>
+              <td>Live-switches all window, tab, field, and action button labels between English (<code>en</code>) and German (<code>de</code>).</td>
+            </tr>
+            <tr>
+              <td><strong>&lt; Back</strong> / <strong>Next &gt;</strong></td>
+              <td>Wizard Bar</td>
+              <td>Steps sequentially through <code>Step 1 / 7</code> to <code>Step 7 / 7</code> alongside the live step indicator.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="gallery-3up">
+        <figure class="thumb-card" onclick="openLightbox('assets/mainWindPy.png', 'Main Window — Python Tkinter GUI (rootcraft.py)')">
+          <img src="assets/mainWindPy.png" alt="RootCraft Main Window Python GUI" loading="lazy" />
+          <figcaption>Python GUI (<code>rootcraft.py</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/mainWindTui.png', 'Main Window — ASCII Dialog TUI (rootcraft.sh)')">
+          <img src="assets/mainWindTui.png" alt="RootCraft Main Window ASCII TUI" loading="lazy" />
+          <figcaption>ASCII-GUI (<code>rootcraft.sh</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/mainWindCli.png', 'Main Window — Colored ANSI CLI (--cli)')">
+          <img src="assets/mainWindCli.png" alt="RootCraft Main Window Colored CLI" loading="lazy" />
+          <figcaption>Colored CLI (<code>--cli</code>)</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Check Env Section -->
+    <section id="check-env" class="card">
+      <h2>Host Environment &amp; Dependency Installer</h2>
+      <p>
+        Before building an image, click <strong>Check Env</strong> in the toolbar (or run <code>./scripts/checkEnv.sh</code>). If required packages are missing, RootCraft displays a checklist dialog where you can click <strong>Install Selected</strong> to install them via APT.
+      </p>
+      <pre><code>./scripts/checkEnv.sh</code></pre>
+
+      <div class="gallery-3up">
+        <figure class="thumb-card" onclick="openLightbox('assets/checkEnvPy.png', 'Check Env — Python GUI')">
+          <img src="assets/checkEnvPy.png" alt="Check Env Python GUI" loading="lazy" />
+          <figcaption>Python GUI (<code>rootcraft.py</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/checkEnvTui.png', 'Check Env — ASCII Dialog TUI')">
+          <img src="assets/checkEnvTui.png" alt="Check Env ASCII TUI" loading="lazy" />
+          <figcaption>ASCII-GUI (<code>rootcraft.sh</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/checkEnvCli.png', 'Check Env — Colored ANSI CLI')">
+          <img src="assets/checkEnvCli.png" alt="Check Env Colored CLI" loading="lazy" />
+          <figcaption>Colored CLI (<code>--cli</code>)</figcaption>
+        </figure>
+      </div>
+    </section>
+    <!-- Hardware Comparison Matrix -->
+    <section id="hardware-matrix" class="card">
+      <h2>Hardware Matrix: Raspberry Pi 3 Model B+ vs. Raspberry Pi 4</h2>
+      <p>
+        Both boards use the <code>aarch64</code> (ARM64) architecture, letting you reuse the same cross-toolchain while swapping SoC-specific Buildroot defconfigs, Device Tree Blobs (<code>.dtb</code>), and QEMU machine profiles.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>RootCraft Field Label</th>
+              <th>Raspberry Pi 3 Model B+ (BCM2837B0)</th>
+              <th>Raspberry Pi 4 Model B (BCM2711)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Target Architecture</strong> (<code>target.arch</code>)</td>
+              <td><code>aarch64</code></td>
+              <td><code>aarch64</code></td>
+            </tr>
+            <tr>
+              <td><strong>Buildroot Defconfig</strong> (<code>target.defconfig</code>)</td>
+              <td><code>raspberrypi3_64_defconfig</code></td>
+              <td><code>raspberrypi4_64_defconfig</code></td>
+            </tr>
+            <tr>
+              <td><strong>Device Tree Blob (.dtb)</strong> (<code>target.dtb</code>)</td>
+              <td><code>broadcom/bcm2837-rpi-3-b-plus.dtb</code></td>
+              <td><code>broadcom/bcm2711-rpi-4-b.dtb</code></td>
+            </tr>
+            <tr>
+              <td><strong>QEMU Machine Profile</strong> (<code>target.qemuMachine</code>)</td>
+              <td><code>raspi3b</code></td>
+              <td><code>raspi4b</code></td>
+            </tr>
+            <tr>
+              <td><strong>CPU Model</strong> / <strong>SMP Cores</strong> / <strong>RAM (MB)</strong></td>
+              <td><code>cortex-a53</code> / <code>4</code> / <code>1024</code></td>
+              <td><code>cortex-a72</code> / <code>4</code> / <code>2048</code></td>
+            </tr>
+            <tr>
+              <td><strong>Extra Kernel Bootargs</strong> (<code>kernel.bootargsExtra</code>)</td>
+              <td><code>console=ttyAMA0,115200 dwc_otg.lpm_enable=0 bcm2835_mmc.enable_dma=0 root=/dev/mmcblk0p2 rw rootwait</code></td>
+              <td><code>console=ttyAMA0,115200 coherent_pool=1M 8250.nr_uarts=1 root=/dev/mmcblk0p2 rw rootwait</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout warn">
+        <strong>Hardware Caveat — QEMU vs. Real SD Card Boot:</strong> QEMU's <code>raspi3b</code> and <code>raspi4b</code> models emulate the VideoCore mailbox, SD controller (PIO mode via <code>bcm2835_mmc.enable_dma=0</code>), USB CDC Ethernet, and PL011 UART (<code>ttyAMA0</code>). RootCraft automatically strips the Bluetooth serdev subnode in its QEMU-only DTB copy so <code>ttyAMA0</code> accepts direct keyboard input at <code>login:</code>.
+      </div>
+    </section>
+
+    <!-- Step 1: Target & Image -->
+    <section id="step-1" class="card">
+      <div class="step-badge">Step 1 — Tab 1</div>
+      <h2>Target &amp; Image</h2>
+      <p>
+        Configures the target CPU architecture, Buildroot board defconfig, Device Tree Blob, QEMU profile, and output workspace paths under <strong>Board &amp; Architecture</strong> and <strong>Image Identity &amp; Host Guardrails</strong>.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Field Label (JSON Key)</th>
+              <th>RPi 3 B+ / RPi 4 Value</th>
+              <th>Purpose &amp; Configuration Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Target Architecture</strong> (<code>target.arch</code>)</td>
+              <td><code>aarch64</code></td>
+              <td>Selects 64-bit ARM cross-compilation. Clicking <strong>Apply Arch Defaults</strong> populates generic QEMU baseline defaults before board customization.</td>
+            </tr>
+            <tr>
+              <td><strong>Buildroot Defconfig</strong> (<code>target.defconfig</code>)</td>
+              <td><code>raspberrypi3_64_defconfig</code><br /><code>raspberrypi4_64_defconfig</code></td>
+              <td>Official Buildroot 64-bit board configuration applied during step <strong>1. Apply Target &amp; Kernel Fragment</strong>.</td>
+            </tr>
+            <tr>
+              <td><strong>Device Tree Blob (.dtb)</strong> (<code>target.dtb</code>)</td>
+              <td><code>broadcom/bcm2837-rpi-3-b-plus.dtb</code><br /><code>broadcom/bcm2711-rpi-4-b.dtb</code></td>
+              <td>Compiled Device Tree passed to firmware boot files and QEMU.</td>
+            </tr>
+            <tr>
+              <td><strong>QEMU Machine Profile</strong> (<code>target.qemuMachine</code>)</td>
+              <td><code>raspi3b</code> / <code>raspi4b</code></td>
+              <td>Hardware machine model passed to <code>qemu-system-aarch64 -M</code> during step <strong>7. Launch QEMU Test Instance</strong>.</td>
+            </tr>
+            <tr>
+              <td><strong>System Hostname (.local)</strong> (<code>target.hostname</code>)</td>
+              <td><code>rpi3</code> / <code>rpi4-node</code></td>
+              <td>Written to <code>/etc/hostname</code> and announced via Avahi mDNS.</td>
+            </tr>
+            <tr>
+              <td><strong>Build / Workspace Folder</strong> (<code>target.buildDir</code>)</td>
+              <td><code>build/rpi3bplus</code></td>
+              <td>Out-of-tree workspace directory (selectable via <strong>Browse...</strong>) so board builds stay isolated.</td>
+            </tr>
+            <tr>
+              <td><strong>Output Image Name</strong> (<code>target.imageName</code>)</td>
+              <td><code>rootcraft-rpi3-aarch64.img</code></td>
+              <td>Filename of the generated bootable SD card image inside <code>&lt;buildDir&gt;/</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Parallel Make Jobs (-j)</strong> (<code>target.buildJobs</code>)</td>
+              <td><code>1</code> (or CPU count)</td>
+              <td>Controls Make concurrency; keep at <code>1</code> on low-RAM Debian VMs to prevent out-of-memory kills.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="gallery-3up">
+        <figure class="thumb-card" onclick="openLightbox('assets/step1TargetPy.png', 'Tab 1 — Target & Image (Python GUI)')">
+          <img src="assets/step1TargetPy.png" alt="Tab 1 Target & Image Python GUI" loading="lazy" />
+          <figcaption>Python GUI (<code>rootcraft.py</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/step1TargetTui.png', 'Tab 1 — Target & Image (ASCII TUI)')">
+          <img src="assets/step1TargetTui.png" alt="Tab 1 Target & Image ASCII TUI" loading="lazy" />
+          <figcaption>ASCII-GUI (<code>rootcraft.sh</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/step1TargetCli.png', 'Tab 1 — Target & Image (Colored CLI)')">
+          <img src="assets/step1TargetCli.png" alt="Tab 1 Target & Image Colored CLI" loading="lazy" />
+          <figcaption>Colored CLI (<code>--cli</code>)</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Step 2: Kernel & Modules -->
+    <section id="step-2" class="card">
+      <div class="step-badge">Step 2 — Tab 2</div>
+      <h2>Kernel &amp; Modules</h2>
+      <p>
+        Configures Linux kernel source acquisition under <strong>Kernel Source (Git / Tarball / Local)</strong> and toggles modular kernel fragments across four feature groups.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Field Label (JSON Key)</th>
+              <th>Recommended Value</th>
+              <th>Purpose &amp; Configuration Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Kernel Source Type</strong> (<code>kernel.sourceType</code>)</td>
+              <td><code>tarball</code> (or <code>git</code> / <code>local</code>)</td>
+              <td>Selects archive download, Git clone, or an existing local directory via <strong>Browse...</strong>.</td>
+            </tr>
+            <tr>
+              <td><strong>Kernel Git / Tarball URL</strong> (<code>kernel.sourceUrl</code>)</td>
+              <td><code>https://kernel.org</code></td>
+              <td>Upstream repository or tarball mirror base URL.</td>
+            </tr>
+            <tr>
+              <td><strong>Branch / Tag / Version</strong> (<code>kernel.branchOrTag</code>)</td>
+              <td><code>6.6.78</code></td>
+              <td>LTS kernel version or Git tag/branch fetched and cached in <code>downloads/</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Local Kernel Directory (optional)</strong> (<code>kernel.localPath</code>)</td>
+              <td><em>(leave blank unless local)</em></td>
+              <td>Path to pre-extracted kernel sources when <strong>Kernel Source Type</strong> is set to <code>local</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Extra Kernel Bootargs</strong> (<code>kernel.bootargsExtra</code>)</td>
+              <td><code>console=ttyAMA0,115200 dwc_otg.lpm_enable=0 bcm2835_mmc.enable_dma=0 root=/dev/mmcblk0p2 rw rootwait</code></td>
+              <td>Target/QEMU guest kernel command line enabling PL011 serial console (<code>ttyAMA0</code>) and PIO-safe SD card access.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Kernel Component Fragment Groups</h3>
+      <ul>
+        <li><strong>Real-Time &amp; CPU Isolation:</strong> <em>Preemptible Kernel (CONFIG_PREEMPT)</em>, <em>CPU Isolation &amp; Cpusets (CONFIG_CPUSETS)</em>, <em>Tickless Full Dynticks (CONFIG_NO_HZ_FULL)</em>.</li>
+        <li><strong>Industrial Buses &amp; Peripherals:</strong> <em>I2C Bus &amp; /dev/i2c-* (i2c-dev)</em>, <em>SPI Bus &amp; /dev/spidev* (spidev)</em>, <em>GPIO Character Device (libgpiod)</em>, <em>PWM Subsystem (CONFIG_PWM)</em>, <em>CAN / SocketCAN Industrial Bus</em>, <em>1-Wire Bus (w1-gpio / thermal)</em>.</li>
+        <li><strong>Networking &amp; Security:</strong> <em>nftables Packet Filter</em>, <em>WireGuard VPN Kernel Module</em>, <em>802.1Q VLAN Tagging</em>, <em>USB Ethernet / RNDIS Gadget</em>, <em>Wi-Fi Stack (cfg80211 / mac80211)</em>.</li>
+        <li><strong>Storage &amp; Filesystems:</strong> <em>SquashFS Read-Only Root (zstd)</em>, <em>OverlayFS Union Mount</em>, <em>ext4 Read-Write Data Partition</em>, <em>F2FS Flash-Friendly Filesystem</em>, <em>NFS Network Client</em>.</li>
+      </ul>
+
+      <div class="gallery-3up">
+        <figure class="thumb-card" onclick="openLightbox('assets/step2KernelPy.png', 'Tab 2 — Kernel & Modules (Python GUI)')">
+          <img src="assets/step2KernelPy.png" alt="Tab 2 Kernel & Modules Python GUI" loading="lazy" />
+          <figcaption>Python GUI (<code>rootcraft.py</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/step2KernelTui.png', 'Tab 2 — Kernel & Modules (ASCII TUI)')">
+          <img src="assets/step2KernelTui.png" alt="Tab 2 Kernel & Modules ASCII TUI" loading="lazy" />
+          <figcaption>ASCII-GUI (<code>rootcraft.sh</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/step2KernelCli.png', 'Tab 2 — Kernel & Modules (Colored CLI)')">
+          <img src="assets/step2KernelCli.png" alt="Tab 2 Kernel & Modules Colored CLI" loading="lazy" />
+          <figcaption>Colored CLI (<code>--cli</code>)</figcaption>
+        </figure>
+      </div>
+    </section>
+    <!-- Step 3: TLS & Root CA -->
+    <section id="step-3" class="card">
+      <div class="step-badge">Step 3 — Tab 3</div>
+      <h2>TLS &amp; Root CA</h2>
+      <p>
+        Configures an offline ECDSA P-256 Public Key Infrastructure under <strong>Local Root CA &amp; ECDSA P-256 SAN Certificate</strong>, generated during step <strong>2. Generate Local CA &amp; TLS Certs</strong> (<code>02GenSsl.sh</code>).
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Field Label (JSON Key)</th>
+              <th>Recommended Value</th>
+              <th>Purpose &amp; Configuration Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Generate Local Root CA + SAN Cert</strong> (<code>security.generateLocalCa</code>)</td>
+              <td><code>Checked</code></td>
+              <td>Enables automatic generation of a local Root CA and device leaf certificate injected into the rootfs overlay.</td>
+            </tr>
+            <tr>
+              <td><strong>Organization Name</strong> (<code>security.orgName</code>)</td>
+              <td><code>RootCraft Local Organization</code></td>
+              <td>Organization (O) attribute embedded in both the Root CA and device leaf X.509 subject.</td>
+            </tr>
+            <tr>
+              <td><strong>Device Name</strong> (<code>security.deviceName</code>)</td>
+              <td><code>rpi3</code> (or <code>target.hostname</code>)</td>
+              <td>Leaf certificate Common Name (CN) identifying the target node.</td>
+            </tr>
+            <tr>
+              <td><strong>Root CA Common Name</strong> (<code>security.caCn</code>)</td>
+              <td><code>RootCraft Local Root CA</code></td>
+              <td>Common Name (CN) displayed when importing the generated Root CA into your browser or workstation trust store.</td>
+            </tr>
+            <tr>
+              <td><strong>CA Basic Constraints</strong> (<code>security.caBasicConstraints</code>)</td>
+              <td><code>CA:TRUE,pathlen:0</code></td>
+              <td>X.509 v3 Basic Constraints extension restricting the Root CA to signing end-entity leaf certificates directly.</td>
+            </tr>
+            <tr>
+              <td><strong>SAN DNS Names (comma-separated)</strong> (<code>security.certSanDns</code>)</td>
+              <td><code>rpi3.local,localhost</code></td>
+              <td>Subject Alternative Name DNS entries matching your board's Avahi mDNS hostname and QEMU port-forwarding.</td>
+            </tr>
+            <tr>
+              <td><strong>SAN IP Addresses (comma-separated)</strong> (<code>security.certSanIp</code>)</td>
+              <td><code>127.0.0.1,192.168.4.1</code></td>
+              <td>Subject Alternative Name IPs so TLS validation succeeds over both loopback and the fallback Wi-Fi AP IP.</td>
+            </tr>
+            <tr>
+              <td><strong>Certificate Validity (Days)</strong> (<code>security.certDays</code>)</td>
+              <td><code>825</code></td>
+              <td>Lifespan of the generated ECDSA P-256 device certificate (0–36500 days).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="gallery-3up">
+        <figure class="thumb-card" onclick="openLightbox('assets/step3SecurityPy.png', 'Tab 3 — TLS & Root CA (Python GUI)')">
+          <img src="assets/step3SecurityPy.png" alt="Tab 3 TLS & Root CA Python GUI" loading="lazy" />
+          <figcaption>Python GUI (<code>rootcraft.py</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/step3SecurityTui.png', 'Tab 3 — TLS & Root CA (ASCII TUI)')">
+          <img src="assets/step3SecurityTui.png" alt="Tab 3 TLS & Root CA ASCII TUI" loading="lazy" />
+          <figcaption>ASCII-GUI (<code>rootcraft.sh</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/step3SecurityCli.png', 'Tab 3 — TLS & Root CA (Colored CLI)')">
+          <img src="assets/step3SecurityCli.png" alt="Tab 3 TLS & Root CA Colored CLI" loading="lazy" />
+          <figcaption>Colored CLI (<code>--cli</code>)</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Step 4: Wi-Fi & SSH -->
+    <section id="step-4" class="card">
+      <div class="step-badge">Step 4 — Tab 4</div>
+      <h2>Wi-Fi &amp; SSH</h2>
+      <p>
+        Configures the emergency fallback Access Point, Dropbear SSH server, root login credentials, and custom ASCII login banner under <strong>Wi-Fi Access Point &amp; Dropbear SSH</strong>, applied during step <strong>3. Apply Wi-Fi, SSH &amp; MOTD</strong> (<code>03ApplyWifiSsh.sh</code>).
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Field Label (JSON Key)</th>
+              <th>Recommended Value</th>
+              <th>Purpose &amp; Configuration Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Fallback AP SSID</strong> (<code>network.wifiApSsid</code>)</td>
+              <td><code>RootCraft-AP</code></td>
+              <td>Broadcast SSID for the automatic rescue Wi-Fi Access Point (<code>192.168.4.1</code>) when Ethernet is unavailable.</td>
+            </tr>
+            <tr>
+              <td><strong>Fallback AP Passphrase</strong> (<code>network.wifiApPsk</code>)</td>
+              <td><code>ChangeMe1234!</code></td>
+              <td>WPA2 passphrase (minimum 8 characters) protecting the fallback Access Point.</td>
+            </tr>
+            <tr>
+              <td><strong>Wi-Fi Regulatory Country (ISO)</strong> (<code>network.wifiCountry</code>)</td>
+              <td><code>DE</code></td>
+              <td>Two-letter ISO 3166-1 alpha-2 country code configuring legal wireless channels and TX power.</td>
+            </tr>
+            <tr>
+              <td><strong>Enable Dropbear SSH Server</strong> (<code>network.enableDropbear</code>)</td>
+              <td><code>Checked</code></td>
+              <td>Enables the lightweight Dropbear SSH daemon on boot for headless terminal and SCP access.</td>
+            </tr>
+            <tr>
+              <td><strong>SSH Listen Port</strong> (<code>network.sshPort</code>)</td>
+              <td><code>22</code></td>
+              <td>TCP port on which Dropbear listens inside the target image.</td>
+            </tr>
+            <tr>
+              <td><strong>Root Password</strong> (<code>network.rootPassword</code>)</td>
+              <td><em>(custom password or blank)</em></td>
+              <td>Sets the target <code>root</code> password in <code>/etc/shadow</code> at boot (leave blank to allow passwordless console/SSH login alongside key auth).</td>
+            </tr>
+            <tr>
+              <td><strong>Authorized Public Key Path</strong> (<code>network.authorizedKeysPath</code>)</td>
+              <td><code>~/.ssh/id_ed25519.pub</code></td>
+              <td>Host SSH public key (selectable via <strong>Browse...</strong>) installed into <code>/root/.ssh/authorized_keys</code>; automatically falls back to all <code>~/.ssh/*.pub</code> keys if unset.</td>
+            </tr>
+            <tr>
+              <td><strong>PNG-to-ASCII /etc/motd Logo (optional)</strong> (<code>network.motdLogoPng</code>)</td>
+              <td><em>(optional <code>.png</code> file)</em></td>
+              <td>Converts a PNG graphic (selectable via <strong>Browse...</strong>) into an ANSI/ASCII banner displayed at SSH login.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <strong>Hardware Caveat — Broadcom CYW43455 Firmware:</strong> Both Raspberry Pi 3 Model B+ and Raspberry Pi 4 use the Cypress/Broadcom CYW43455 Wi-Fi chipset, which requires <code>brcmfmac43455-sdio</code> firmware blobs in <code>/lib/firmware/brcm/</code>. Ensure <em>Wi-Fi Stack (cfg80211 / mac80211)</em> is enabled in Tab 2 and <code>rpi-wifi-firmware</code> is included in your Buildroot defconfig.
+      </div>
+
+      <div class="gallery-3up">
+        <figure class="thumb-card" onclick="openLightbox('assets/step4NetworkPy.png', 'Tab 4 — Wi-Fi & SSH (Python GUI)')">
+          <img src="assets/step4NetworkPy.png" alt="Tab 4 Wi-Fi & SSH Python GUI" loading="lazy" />
+          <figcaption>Python GUI (<code>rootcraft.py</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/step4NetworkTui.png', 'Tab 4 — Wi-Fi & SSH (ASCII TUI)')">
+          <img src="assets/step4NetworkTui.png" alt="Tab 4 Wi-Fi & SSH ASCII TUI" loading="lazy" />
+          <figcaption>ASCII-GUI (<code>rootcraft.sh</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/step4NetworkCli.png', 'Tab 4 — Wi-Fi & SSH (Colored CLI)')">
+          <img src="assets/step4NetworkCli.png" alt="Tab 4 Wi-Fi & SSH Colored CLI" loading="lazy" />
+          <figcaption>Colored CLI (<code>--cli</code>)</figcaption>
+        </figure>
+      </div>
+    </section>
+    <!-- Step 5: Services & Watchdog -->
+    <section id="step-5" class="card">
+      <div class="step-badge">Step 5 — Tab 5</div>
+      <h2>Services &amp; Watchdog</h2>
+      <p>
+        Configures lightweight embedded daemons and remote debugging support under <strong>Init Services &amp; Monit Watchdogs</strong>, applied during step <strong>4. Configure Services &amp; Watchdogs</strong> (<code>04ApplyServices.sh</code>).
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Checkbox Label (JSON Key)</th>
+              <th>Recommended Value</th>
+              <th>Purpose &amp; Configuration Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Lighttpd TLS 1.3 Reverse Proxy (:443)</strong> (<code>services.lighttpdTls</code>)</td>
+              <td><code>Checked</code></td>
+              <td>Serves an HTTPS dashboard on port <code>443</code> using the ECDSA P-256 certificate generated in Tab 3.</td>
+            </tr>
+            <tr>
+              <td><strong>Avahi mDNS Responder (.local)</strong> (<code>services.avahiMdns</code>)</td>
+              <td><code>Checked</code></td>
+              <td>Broadcasts <code>&lt;hostname&gt;.local</code> on the LAN so you can connect without looking up DHCP leases.</td>
+            </tr>
+            <tr>
+              <td><strong>Monit Process &amp; Health Watchdog</strong> (<code>services.monitWatchdog</code>)</td>
+              <td><code>Checked</code></td>
+              <td>Monitors system load, memory thresholds, and core daemons, automatically restarting crashed processes.</td>
+            </tr>
+            <tr>
+              <td><strong>nftables Local-Only Firewall</strong> (<code>services.firewallNftables</code>)</td>
+              <td><code>Checked</code></td>
+              <td>Enforces a stateful packet filter permitting only configured SSH, HTTPS, DHCP, and mDNS traffic.</td>
+            </tr>
+            <tr>
+              <td><strong>Include gdbserver for Remote Debug</strong> (<code>services.gdbserverDev</code>)</td>
+              <td><code>Checked</code></td>
+              <td>Bundles <code>gdbserver</code> in the target rootfs so Eclipse CDT4 can attach to C++ binaries over the network.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <strong>Hardware Caveat — No Battery RTC on Raspberry Pi:</strong> Neither the Raspberry Pi 3 Model B+ nor the Raspberry Pi 4 has an onboard battery-backed Real-Time Clock. Ensure NTP time synchronization runs at boot so the system clock advances past 1970 before TLS 1.3 handshakes occur.
+      </div>
+
+      <div class="gallery-3up">
+        <figure class="thumb-card" onclick="openLightbox('assets/step5ServicesPy.png', 'Tab 5 — Services & Watchdog (Python GUI)')">
+          <img src="assets/step5ServicesPy.png" alt="Tab 5 Services & Watchdog Python GUI" loading="lazy" />
+          <figcaption>Python GUI (<code>rootcraft.py</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/step5ServicesTui.png', 'Tab 5 — Services & Watchdog (ASCII TUI)')">
+          <img src="assets/step5ServicesTui.png" alt="Tab 5 Services & Watchdog ASCII TUI" loading="lazy" />
+          <figcaption>ASCII-GUI (<code>rootcraft.sh</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/step5ServicesCli.png', 'Tab 5 — Services & Watchdog (Colored CLI)')">
+          <img src="assets/step5ServicesCli.png" alt="Tab 5 Services & Watchdog Colored CLI" loading="lazy" />
+          <figcaption>Colored CLI (<code>--cli</code>)</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Step 6: Eclipse CDT4 IDE -->
+    <section id="step-6" class="card">
+      <div class="step-badge">Step 6 — Tab 6</div>
+      <h2>Eclipse CDT4 IDE</h2>
+      <p>
+        Configures cross-compiled C++ application scaffolding under <strong>Eclipse CDT4 + Ninja Cross-Project</strong>, generated during step <strong>5. Generate Eclipse CDT4 Project</strong> (<code>05GenIde.sh</code>).
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Field Label (JSON Key)</th>
+              <th>Recommended Value</th>
+              <th>Purpose &amp; Configuration Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>C++ Project Directory</strong> (<code>ide.workspaceDir</code>)</td>
+              <td><code>build/eclipse-aarch64</code></td>
+              <td>Workspace output folder (selectable via <strong>Browse...</strong>) containing <code>CMakeLists.txt</code>, starter C++ sources, and Eclipse metadata.</td>
+            </tr>
+            <tr>
+              <td><strong>CMake / Eclipse Project Name</strong> (<code>ide.projectName</code>)</td>
+              <td><code>rootcraft-aarch64-app</code></td>
+              <td>Project identifier imported into Eclipse CDT4 via <em>File &rarr; Import &rarr; Existing Projects into Workspace</em>.</td>
+            </tr>
+            <tr>
+              <td><strong>C++ Standard</strong> (<code>ide.cppStandard</code>)</td>
+              <td><code>c++20</code></td>
+              <td>Target ISO C++ standard passed to the CMake cross-toolchain configuration.</td>
+            </tr>
+            <tr>
+              <td><strong>CMake Generator</strong> (<code>ide.generator</code>)</td>
+              <td><code>Eclipse CDT4 - Ninja</code></td>
+              <td>Supports <code>Eclipse CDT4 - Ninja</code>, <code>Eclipse CDT4 - Unix Makefiles</code>, <code>Ninja</code>, or <code>Unix Makefiles</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Cross-Toolchain Prefix</strong> (<code>ide.toolchainPrefix</code>)</td>
+              <td><code>aarch64-linux-gnu-</code></td>
+              <td>Compiler prefix matching your target architecture for cross-compiling user-space binaries.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="gallery-3up">
+        <figure class="thumb-card" onclick="openLightbox('assets/step6IdePy.png', 'Tab 6 — Eclipse CDT4 IDE (Python GUI)')">
+          <img src="assets/step6IdePy.png" alt="Tab 6 Eclipse CDT4 IDE Python GUI" loading="lazy" />
+          <figcaption>Python GUI (<code>rootcraft.py</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/step6IdeTui.png', 'Tab 6 — Eclipse CDT4 IDE (ASCII TUI)')">
+          <img src="assets/step6IdeTui.png" alt="Tab 6 Eclipse CDT4 IDE ASCII TUI" loading="lazy" />
+          <figcaption>ASCII-GUI (<code>rootcraft.sh</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/step6IdeCli.png', 'Tab 6 — Eclipse CDT4 IDE (Colored CLI)')">
+          <img src="assets/step6IdeCli.png" alt="Tab 6 Eclipse CDT4 IDE Colored CLI" loading="lazy" />
+          <figcaption>Colored CLI (<code>--cli</code>)</figcaption>
+        </figure>
+      </div>
+    </section>
+    <!-- Step 7: Build & QEMU -->
+    <section id="step-7" class="card">
+      <div class="step-badge">Step 7 — Tab 7</div>
+      <h2>Build &amp; QEMU</h2>
+      <p>
+        Configures QEMU emulation parameters on the left and runs the 8 sequential pipeline buttons under <strong>Build &amp; QEMU Execution</strong> on the right, streaming live ANSI-colored logs to the <strong>Studio Log Console</strong>.
+      </p>
+
+      <h3>Left Panel — QEMU Instance Settings</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Field Label (JSON Key)</th>
+              <th>RPi 3 B+ / RPi 4 Value</th>
+              <th>Purpose &amp; Configuration Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>QEMU Binary</strong> (<code>qemu.binary</code>)</td>
+              <td><code>qemu-system-aarch64</code></td>
+              <td>Host QEMU emulator executable invoked by <code>07RunQemu.sh</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>CPU Model</strong> (<code>qemu.cpu</code>)</td>
+              <td><code>cortex-a53</code> / <code>cortex-a72</code></td>
+              <td>Emulated ARMv8-A core matching BCM2837B0 (RPi 3 B+) or BCM2711 (RPi 4).</td>
+            </tr>
+            <tr>
+              <td><strong>SMP Cores</strong> (<code>qemu.smpCores</code>)</td>
+              <td><code>4</code></td>
+              <td>Number of virtual CPU cores allocated to the QEMU guest.</td>
+            </tr>
+            <tr>
+              <td><strong>RAM (MB)</strong> (<code>qemu.memoryMb</code>)</td>
+              <td><code>1024</code> / <code>2048</code></td>
+              <td>Guest memory size in megabytes (1024 MB for <code>raspi3b</code>, 2048 MB for <code>raspi4b</code>).</td>
+            </tr>
+            <tr>
+              <td><strong>Host SSH Forward Port</strong> (<code>qemu.sshForwardPort</code>)</td>
+              <td><code>2222</code></td>
+              <td>Forwards host port <code>2222</code> to guest Dropbear SSH port <code>22</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Host HTTPS Forward Port</strong> (<code>qemu.httpsForwardPort</code>)</td>
+              <td><code>8443</code></td>
+              <td>Forwards host port <code>8443</code> to guest Lighttpd TLS port <code>443</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Extra QEMU Args</strong> (<code>qemu.extraArgs</code>)</td>
+              <td><code>-nographic -rtc base=utc,clock=host</code></td>
+              <td>Routes guest PL011 UART (<code>ttyAMA0</code>) directly to your terminal and synchronizes the guest clock from the host RTC.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Right Panel — Build &amp; QEMU Execution Buttons</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Exact Button Label</th>
+              <th>Backend Worker Script</th>
+              <th>What It Executes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Apply Target &amp; Kernel Fragment</strong></td>
+              <td><code>sh/tasks/01ApplyImage.sh</code></td>
+              <td>Fetches/verifies cached sources, applies your Buildroot defconfig, merges Tab 2 kernel fragments, and deduplicates console <code>getty</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Launch linux-menuconfig</strong></td>
+              <td><code>sh/tasks/01bMenuconfig.sh</code></td>
+              <td>Opens interactive kernel <code>menuconfig</code> so you can fine-tune drivers and export custom fragments.</td>
+            </tr>
+            <tr>
+              <td><strong>2. Generate Local CA &amp; TLS Certs</strong></td>
+              <td><code>sh/tasks/02GenSsl.sh</code></td>
+              <td>Generates your offline ECDSA P-256 Root CA and SAN leaf certificate into the rootfs overlay.</td>
+            </tr>
+            <tr>
+              <td><strong>3. Apply Wi-Fi, SSH &amp; MOTD</strong></td>
+              <td><code>sh/tasks/03ApplyWifiSsh.sh</code></td>
+              <td>Configures the fallback Wi-Fi AP, Dropbear SSH keys/root password, and optional PNG-to-ASCII <code>/etc/motd</code> banner.</td>
+            </tr>
+            <tr>
+              <td><strong>4. Configure Services &amp; Watchdogs</strong></td>
+              <td><code>sh/tasks/04ApplyServices.sh</code></td>
+              <td>Installs Lighttpd TLS, Avahi mDNS, Monit watchdog rules, nftables firewall, and <code>gdbserver</code> settings.</td>
+            </tr>
+            <tr>
+              <td><strong>5. Generate Eclipse CDT4 Project</strong></td>
+              <td><code>sh/tasks/05GenIde.sh</code></td>
+              <td>Generates the CMake cross-toolchain and Eclipse CDT4 project inside your configured C++ Project Directory.</td>
+            </tr>
+            <tr>
+              <td><strong>6. Build Image &amp; C++ App (make -j1)</strong></td>
+              <td><code>sh/tasks/06BuildImage.sh</code></td>
+              <td>Compiles the ARM64 cross-toolchain, Linux kernel, <code>.dtb</code>, C++ sample app, and bootable SD card image.</td>
+            </tr>
+            <tr>
+              <td><strong>7. Launch QEMU Test Instance</strong></td>
+              <td><code>sh/tasks/07RunQemu.sh</code></td>
+              <td>Pads the SD image to a power-of-2 test copy, strips the Bluetooth serdev node in a QEMU-only DTB, and boots QEMU with SSH/HTTPS port forwarding.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Verifying Serial Console, SSH &amp; TLS 1.3 HTTPS in QEMU</h3>
+      <p>
+        Once <strong>7. Launch QEMU Test Instance</strong> reaches <code>rpi3 login:</code> (~35 seconds including DHCP lease acquisition), verify all three access paths:
+      </p>
+      <pre><code># 1. Direct Serial Console (inside QEMU terminal):
+#    Log in as 'root', inspect services, and shut down cleanly with:
+poweroff
+
+# 2. Host-to-Guest SSH Login (in a second host terminal):
+ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222 root@localhost
+
+# 3. Host-to-Guest TLS 1.3 Web Dashboard (open in browser or test via curl):
+#    https://localhost:8443</code></pre>
+
+      <h3>Flashing to Physical MicroSD Card</h3>
+      <p>
+        Once QEMU verification succeeds, write the generated image to your MicroSD card (verify your card reader device with <code>lsblk</code> first):
+      </p>
+      <pre><code>sudo dd if=./build/rpi3bplus/rootcraft-rpi3-aarch64.img of=/dev/sdX bs=4M status=progress conv=fsync
+sync</code></pre>
+
+      <div class="callout success">
+        <strong>First Boot Verification:</strong> Insert the MicroSD card into your Raspberry Pi 3 Model B+ or Raspberry Pi 4, connect power (and optional USB-UART at <code>115200 8N1</code>), and reach the board via <code>ssh root@rpi3.local</code> or <code>https://rpi3.local</code>.
+      </div>
+
+      <div class="gallery-3up">
+        <figure class="thumb-card" onclick="openLightbox('assets/step7BuildPy.png', 'Tab 7 — Build & QEMU (Python GUI)')">
+          <img src="assets/step7BuildPy.png" alt="Tab 7 Build & QEMU Python GUI" loading="lazy" />
+          <figcaption>Python GUI (<code>rootcraft.py</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/step7BuildTui.png', 'Tab 7 — Build & QEMU (ASCII TUI)')">
+          <img src="assets/step7BuildTui.png" alt="Tab 7 Build & QEMU ASCII TUI" loading="lazy" />
+          <figcaption>ASCII-GUI (<code>rootcraft.sh</code>)</figcaption>
+        </figure>
+        <figure class="thumb-card" onclick="openLightbox('assets/step7BuildCli.png', 'Tab 7 — Build & QEMU (Colored CLI)')">
+          <img src="assets/step7BuildCli.png" alt="Tab 7 Build & QEMU Colored CLI" loading="lazy" />
+          <figcaption>Colored CLI (<code>--cli</code>)</figcaption>
+        </figure>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Lightbox Modal -->
+  <div id="lightboxModal" class="lightbox-modal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="lightbox-content">
+      <button id="lightboxCloseBtn" class="lightbox-close" type="button" aria-label="Close image preview">&times;</button>
+      <img id="lightboxImage" src="" alt="" />
+      <p id="lightboxCaption" class="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <p>
+      <strong>RootCraft</strong> — Embedded Linux, Kernel, IDE &amp; QEMU Studio<br />
+      Copyright &copy; 2026 Heh Tec UG (haftungsbeschr&auml;nkt) &bull; Dual-Licensed: <code>AGPL-3.0-or-later OR Commercial</code>
+    </p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
